@@ -14,19 +14,19 @@
     "test:all": "pnpm agent-config:check && pnpm check:functions-lock && pnpm test && pnpm test:functions"
     },
     "dependencies": {
-        "@google/genai": "3.6.1",
+        "@google/genai": "3.7.0",
         "@googlemaps/google-maps-services-js": "3.4.2",
-        "@line/bot-sdk": "11.4.0",
-        "@todoist/sdk": "24.1.4",
+        "@line/bot-sdk": "11.5.0",
+        "@todoist/sdk": "24.2.2",
         "cheerio": "1.2.0",
         "cloudinary": "2.11.0",
         "dotenv": "18.0.10",
         "firebase-admin": "14.5.1",
         "google-auth-library": "11.3.4",
         "googleapis": "190.0.0",
-        "openai": "7.65.0",
+        "openai": "7.71.0",
         "qrcode": "1.5.4",
-        "sharp": "0.35.5",
+        "sharp": "0.35.6",
         "twitter-api-v2": "1.31.0",
         "type-fest": "5.10.0"
     },
@@ -40,5 +40,5 @@
     "optionalDependencies": {
         "@esbuild/linux-x64": "0.28.2"
     },
-    "packageManager": "pnpm@12.23.0"
+    "packageManager": "pnpm@12.26.0"
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  appendStderrTail,
   buildChildEnv,
   buildCodexArgs,
+  formatStderrForReport,
   parseArgs,
   resolveConfig,
 } from "../../src/codex/review.js";
@@ -175,6 +177,71 @@ describe("codex/review", () => {
       expect(buildChildEnv({ PATH: undefined, HOME: "/root" })).toEqual({
         HOME: "/root",
       });
+    });
+  });
+
+  describe("appendStderrTail", () => {
+    const empty = { text: "", truncated: false };
+
+    it("上限以内なら出力をそのまま連ねる", () => {
+      const first = appendStderrTail(empty, "abc", 10);
+      expect(appendStderrTail(first, "def", 10)).toEqual({
+        text: "abcdef",
+        truncated: false,
+      });
+    });
+
+    it("上限を超えたら先頭を捨てて末尾を残す", () => {
+      const first = appendStderrTail(empty, "abcdef", 8);
+      expect(appendStderrTail(first, "ghij", 8)).toEqual({
+        text: "cdefghij",
+        truncated: true,
+      });
+    });
+
+    it("依頼文の写しで上限に達しても、あとから届いた失敗の原因を残す", () => {
+      const echoed = appendStderrTail(empty, `user\n${"依頼文".repeat(1000)}\n`, 100);
+      const failed = appendStderrTail(echoed, "ERROR: model is not supported", 100);
+      expect(failed.truncated).toBe(true);
+      expect(failed.text).toHaveLength(100);
+      expect(failed.text.endsWith("ERROR: model is not supported")).toBe(true);
+    });
+
+    it("切る位置がサロゲートペアの途中なら、壊れた文字を残さず1コード単位後ろから切る", () => {
+      const result = appendStderrTail(empty, `😀${"A".repeat(9)}`, 10);
+      // 下位サロゲートだけが先頭に残らないこと
+      expect(result).toEqual({ text: "A".repeat(9), truncated: true });
+    });
+
+    it("切る位置がサロゲートペアの先頭なら、絵文字ごと残す", () => {
+      const result = appendStderrTail(empty, `x😀${"A".repeat(8)}`, 10);
+      expect(result).toEqual({ text: `😀${"A".repeat(8)}`, truncated: true });
+    });
+
+    it("一度切り捨てたら、その後の出力が短くても切り捨ての印を保つ", () => {
+      const truncated = appendStderrTail(empty, "abcdefghij", 5);
+      expect(appendStderrTail(truncated, "", 5)).toEqual({
+        text: "fghij",
+        truncated: true,
+      });
+    });
+  });
+
+  describe("formatStderrForReport", () => {
+    it("切り捨てていなければ前後の空白を除いて返す", () => {
+      expect(formatStderrForReport({ text: "\nerror\n", truncated: false })).toBe(
+        "error",
+      );
+    });
+
+    it("切り捨てていれば冒頭に省略の印を添える", () => {
+      expect(formatStderrForReport({ text: "tail error\n", truncated: true })).toBe(
+        "…（先頭を省略）\ntail error",
+      );
+    });
+
+    it("空白だけなら空文字を返す", () => {
+      expect(formatStderrForReport({ text: " \n", truncated: true })).toBe("");
     });
   });
 });

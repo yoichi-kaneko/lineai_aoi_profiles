@@ -130,8 +130,10 @@ const DEFAULT_TIMEOUT_SEC = 240;
 const MAX_TIMEOUT_SEC = 2_147_483;
 /** `codex --version` の確認打ち切り（ミリ秒） */
 const VERSION_CHECK_TIMEOUT_MS = 10_000;
-/** stderr を保持する上限（バイト）。失敗時の手掛かりだけを残す */
-const MAX_STDERR_BYTES = 2000;
+/** stderr を保持する上限（文字数）。失敗時の手掛かりとして末尾だけを残す */
+const MAX_STDERR_CHARS = 2000;
+/** stderr の先頭を切り捨てたときに、報告の冒頭へ添える印 */
+const STDERR_TRUNCATED_MARKER = "…（先頭を省略）\n";
 /** SIGTERM 後に強制終了へ切り替えるまでの猶予（ミリ秒） */
 const KILL_GRACE_MS = 2000;
 
@@ -268,6 +270,49 @@ export function buildCodexArgs(config: Pick<ReviewConfig, "model" | "effort">): 
   return args;
 }
 
+export interface StderrTail {
+  /** 保持している stderr の末尾 */
+  text: string;
+  /** 上限を超えて先頭を切り捨てたか */
+  truncated: boolean;
+}
+
+/**
+ * 保持中の stderr に新しい出力を足し、末尾の `maxChars` 文字だけを残す。
+ *
+ * codex exec は、受け取った依頼文の全文を処理の前に stderr へ写す。先頭を残すと
+ * 依頼文の繰り返しだけで上限に達し、そのあとに出る失敗の原因が失われるため、
+ * 末尾を残す。切る位置が絵文字などのサロゲートペアの途中に当たる場合は、
+ * 1コード単位後ろから切って、壊れた文字を先頭に残さない。
+ */
+export function appendStderrTail(
+  current: StderrTail,
+  chunk: string,
+  maxChars: number = MAX_STDERR_CHARS,
+): StderrTail {
+  const combined = current.text + chunk;
+  if (combined.length <= maxChars) {
+    return { text: combined, truncated: current.truncated };
+  }
+  let start = combined.length - maxChars;
+  if (isLowSurrogate(combined.charCodeAt(start))) {
+    start += 1;
+  }
+  return { text: combined.slice(start), truncated: true };
+}
+
+/** UTF-16 の下位サロゲート（サロゲートペアの後半）か */
+function isLowSurrogate(codeUnit: number): boolean {
+  return codeUnit >= 0xdc00 && codeUnit <= 0xdfff;
+}
+
+/** 報告へ載せる stderr を整える。先頭を切り捨てた場合はその旨の印を冒頭に添える */
+export function formatStderrForReport(tail: StderrTail): string {
+  const text = tail.text.trim();
+  if (text.length === 0) return "";
+  return tail.truncated ? `${STDERR_TRUNCATED_MARKER}${text}` : text;
+}
+
 /** プロジェクトルート外への参照（絶対パスや ../ による脱出）を拒否して絶対パスを返す */
 function resolveInsideProject(filePath: string, label: string): string {
   const resolvedPath = resolve(PROJECT_ROOT, filePath);
@@ -329,7 +374,7 @@ function killProcessTree(pid: number): void {
 interface RunResult {
   status: ReviewStatus;
   elapsedMs: number;
-  stderr: string;
+  stderr: StderrTail;
 }
 
 /** codex exec を起動し、依頼文を stdin へ流し込んで終了を待つ */
@@ -352,7 +397,7 @@ function runCodex(
       windowsHide: true,
     });
 
-    let stderr = "";
+    let stderr: StderrTail = { text: "", truncated: false };
     let settled = false;
     let timedOut = false;
 
@@ -372,13 +417,11 @@ function runCodex(
     }, config.timeoutMs);
 
     child.stderr?.on("data", (chunk: Buffer) => {
-      if (stderr.length < MAX_STDERR_BYTES) {
-        stderr += chunk.toString("utf-8");
-      }
+      stderr = appendStderrTail(stderr, chunk.toString("utf-8"));
     });
 
     child.on("error", (error) => {
-      stderr += `\n${error.message}`;
+      stderr = appendStderrTail(stderr, `\n${error.message}`);
       finish("error");
     });
 
@@ -498,14 +541,13 @@ async function main() {
   }
 
   if (result.status === "error") {
+    const stderr = formatStderrForReport(result.stderr);
     report(
       "error",
       "codex の実行に失敗しました。レビュー前の成果物のまま次の手順へ進んでください（再試行はしません）。",
       {
         elapsedMs: result.elapsedMs,
-        ...(result.stderr.trim().length > 0
-          ? { stderr: result.stderr.trim().slice(0, MAX_STDERR_BYTES) }
-          : {}),
+        ...(stderr.length > 0 ? { stderr } : {}),
       },
     );
     return;

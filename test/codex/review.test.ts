@@ -207,6 +207,17 @@ describe("codex/review", () => {
       expect(failed.text.endsWith("ERROR: model is not supported")).toBe(true);
     });
 
+    it("切る位置がサロゲートペアの途中なら、壊れた文字を残さず1コード単位後ろから切る", () => {
+      const result = appendStderrTail(empty, `😀${"A".repeat(9)}`, 10);
+      // 下位サロゲートだけが先頭に残らないこと
+      expect(result).toEqual({ text: "A".repeat(9), truncated: true });
+    });
+
+    it("切る位置がサロゲートペアの先頭なら、絵文字ごと残す", () => {
+      const result = appendStderrTail(empty, `x😀${"A".repeat(8)}`, 10);
+      expect(result).toEqual({ text: `😀${"A".repeat(8)}`, truncated: true });
+    });
+
     it("一度切り捨てたら、その後の出力が短くても切り捨ての印を保つ", () => {
       const truncated = appendStderrTail(empty, "abcdefghij", 5);
       expect(appendStderrTail(truncated, "", 5)).toEqual({

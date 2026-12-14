@@ -282,7 +282,8 @@ export interface StderrTail {
  *
  * codex exec は、受け取った依頼文の全文を処理の前に stderr へ写す。先頭を残すと
  * 依頼文の繰り返しだけで上限に達し、そのあとに出る失敗の原因が失われるため、
- * 末尾を残す。
+ * 末尾を残す。切る位置が絵文字などのサロゲートペアの途中に当たる場合は、
+ * 1コード単位後ろから切って、壊れた文字を先頭に残さない。
  */
 export function appendStderrTail(
   current: StderrTail,
@@ -293,7 +294,16 @@ export function appendStderrTail(
   if (combined.length <= maxChars) {
     return { text: combined, truncated: current.truncated };
   }
-  return { text: combined.slice(-maxChars), truncated: true };
+  let start = combined.length - maxChars;
+  if (isLowSurrogate(combined.charCodeAt(start))) {
+    start += 1;
+  }
+  return { text: combined.slice(start), truncated: true };
+}
+
+/** UTF-16 の下位サロゲート（サロゲートペアの後半）か */
+function isLowSurrogate(codeUnit: number): boolean {
+  return codeUnit >= 0xdc00 && codeUnit <= 0xdfff;
 }
 
 /** 報告へ載せる stderr を整える。先頭を切り捨てた場合はその旨の印を冒頭に添える */

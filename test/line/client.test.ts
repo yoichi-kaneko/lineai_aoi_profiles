@@ -57,9 +57,12 @@ describe("line/client", () => {
       expect(resolveDestinationKinds("both")).toEqual(["user", "group"]);
     });
 
-    it("不正な値は null を返す", () => {
-      expect(resolveDestinationKinds("all")).toBeNull();
-    });
+    it.each(["all", "constructor", "__proto__", "toString", "hasOwnProperty"])(
+      "不正な値（%s）は null を返す",
+      (value) => {
+        expect(resolveDestinationKinds(value)).toBeNull();
+      },
+    );
   });
 
   describe("classifyPushError", () => {
@@ -228,11 +231,15 @@ describe("line/client", () => {
       ]);
     });
 
-    it("不正な destination は使い方の誤りとして JSON を出さずに終える", async () => {
-      await runPushCli("everyone", textMessages);
-      expect(logSpy).not.toHaveBeenCalled();
-      expect(pushMock).not.toHaveBeenCalled();
-      expect(process.exitCode).toBe(1);
-    });
+    it.each(["everyone", "constructor", "__proto__"])(
+      "不正な destination（%s）は使い方の誤りとして JSON を出さずに終える",
+      async (value) => {
+        await runPushCli(value, textMessages);
+        expect(logSpy).not.toHaveBeenCalled();
+        expect(pushMock).not.toHaveBeenCalled();
+        expect(process.exitCode).toBe(1);
+        expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("不正な destination 値"));
+      },
+    );
   });
 });

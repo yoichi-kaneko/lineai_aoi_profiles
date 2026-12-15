@@ -154,15 +154,28 @@ async function main() {
       );
       process.exit(1);
     }
-    const result = await client.v2.tweet({
-      text,
-      media: { media_ids: [mediaId] },
-    });
-    console.log(JSON.stringify(result.data, null, 2));
+    await postTweet(() => client.v2.tweet({ text, media: { media_ids: [mediaId] } }));
     return;
   }
 
-  const result = await client.v2.tweet(text);
+  await postTweet(() => client.v2.tweet(text));
+}
+
+/**
+ * 投稿の API を呼び、結果を出力する。ここで出た例外だけを「投稿の呼び出しでのエラー」として
+ * 標準エラーへ出し、本文・画像・環境変数の不備など投稿前に止まった場合と区別できるようにする。
+ */
+async function postTweet(tweet: () => Promise<{ data: unknown }>): Promise<void> {
+  let result: { data: unknown };
+  try {
+    result = await tweet();
+  } catch (error) {
+    console.error(
+      "投稿の呼び出しでエラーが発生しました:",
+      error instanceof Error ? error.message : String(error),
+    );
+    process.exit(1);
+  }
   console.log(JSON.stringify(result.data, null, 2));
 }
 

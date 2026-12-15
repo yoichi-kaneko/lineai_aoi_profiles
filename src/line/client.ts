@@ -65,9 +65,12 @@ export function parseArgs(argv: string[]): { destination: string; remaining: str
   return { destination, remaining };
 }
 
-/** `--destination` の値を送信先の種別の並びに変換する。不正な値なら null */
+/**
+ * `--destination` の値を送信先の種別の並びに変換する。不正な値なら null。
+ * `constructor` などの継承プロパティを通さないよう、自身のプロパティだけを引く。
+ */
 export function resolveDestinationKinds(destination: string): DestinationKind[] | null {
-  return DESTINATION_KINDS[destination] ?? null;
+  return Object.hasOwn(DESTINATION_KINDS, destination) ? DESTINATION_KINDS[destination] : null;
 }
 
 function requireEnvValue(name: string): string {

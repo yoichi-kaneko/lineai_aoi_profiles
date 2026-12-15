@@ -1,4 +1,4 @@
-import { readMessageText, parseArgs, pushMessagesToDestinations, handleCliError } from "./client";
+import { parseArgs, readMessageText, runPushCli } from "./client";
 
 async function main() {
   const { destination, remaining } = parseArgs(process.argv.slice(2));
@@ -11,11 +11,10 @@ async function main() {
     process.exit(1);
   }
 
-  const message = readMessageText(messageFilePath);
-
-  await pushMessagesToDestinations(destination, [{ type: "text", text: message }]);
-
-  console.log("メッセージを送信しました。");
+  await runPushCli(destination, () => [{ type: "text", text: readMessageText(messageFilePath) }]);
 }
 
-main().catch(handleCliError);
+main().catch((error: unknown) => {
+  console.error("エラーが発生しました:", error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

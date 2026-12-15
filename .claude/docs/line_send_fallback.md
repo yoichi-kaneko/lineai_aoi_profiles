@@ -1,14 +1,16 @@
 # LINE 送信失敗時の Firestore 退避
 
-`send_line_text` / `send_line_image` / `send_line_audio` の CLI が失敗したとき、**本来 LINE に届けるはずだった内容**を Firestore の `notes` に退避する手順です。
+`send_line_text` / `send_line_image` / `send_line_audio` の送信が失敗したとき、**本来 LINE に届けるはずだった内容**を Firestore の `notes` に退避する手順です。
 
 ## いつ実行するか
 
-次のいずれかに該当したら、本手順を実行してください。
+[aoi_constraints.md の「送信結果の判定」](../rules/aoi_constraints.md) で**失敗**と判定した宛先について、やり直しが許される場合はやり直した後も失敗したときに、**その宛先の分だけ**本手順を実行してください。CLI が出力する宛先ごとの結果（`status` が `failed`）で判断します。読み方は各 Skill の SKILL.md に従います。
 
-- `send_line_*` の CLI が **非ゼロ終了**した
-- 標準エラーに **429**、**quota**、レート制限、送信上限に関する記述がある
-- ネットワーク障害などで **pushMessage が完了しなかった**と判断できる
+次の場合は退避しません。
+
+- **結果不明**（`status` が `unknown`、時間切れ、出力を確かめられない）: 実際には届いている可能性があるため
+- **未試行**（`status` が `not_attempted`、アップロードの失敗など送信の前で止まった）: 送信していないため。どう続けるかは呼び出し元のモードの手順に従う
+- **SNS への投稿の失敗**: `line_undelivered` は LINE の未達だけを扱う
 
 **`from_aoi` やモード末尾の `put_firestore_doc`（`off_mountain` / `up_mountain` 等）とは別物**です。引き継ぎ要約用の記録と混同しないでください。
 
@@ -43,7 +45,7 @@
 
 ## 送信先 `both` の場合
 
-`--destination both` で失敗した場合は、**宛先ごとに 1 件ずつ** `put_firestore_doc` を実行してください（計 2 件）。各 `description` の `[destination:…]` を `user` / `group` に分け、**本文・メディア URL は同一**とします。
+`--destination both` では、宛先ごとに結果が分かれることがあります（`user` は成功し `group` だけ失敗した、など）。**失敗した宛先の分だけ**退避し、成功・結果不明の宛先は退避しないでください。両方が失敗した場合は宛先ごとに 1 件ずつ（計 2 件）とし、各 `description` の `[destination:…]` を `user` / `group` に分け、**本文・メディア URL は同一**とします。
 
 ## put_firestore_doc の実行例
 
@@ -66,4 +68,4 @@ pnpm exec tsx src/firebase/put_doc.ts "{YYYY-MM-DD}" "line_undelivered" --descri
 
 ## 報告
 
-退避が完了したら、LINE 送信に失敗したことと Firestore に `line_undelivered` として保存した旨を報告してください。可能ならエラー概要（429 等）も簡潔に添えてください。
+退避が完了したら、どの宛先への LINE 送信に失敗したかと、Firestore に `line_undelivered` として保存した旨を報告してください。可能ならエラー概要（HTTP ステータス等）も簡潔に添えてください。

@@ -232,7 +232,7 @@ lineai_aoi_profiles/
     │   ├── line_send_fallback.md     # LINE 送信失敗時の Firestore 退避
     │   ├── long_sleep_execution.md   # 長時間 sleep の実行方法
     │   ├── mountain_forecast_point.md # 登山予定の予報地点の決め方と、forecast_point によるモード間の引き継ぎ
-    │   ├── mountain_notice_guide.md  # 山行連絡モード（継灯・帰灯）の共通手順
+    │   ├── mountain_notice_guide.md  # 山行連絡モード（門灯・継灯・帰灯）と望の山行判定の共通手順
     │   ├── night_image_theme.md      # 小夜モードの画像テーマ抽選
     │   └── yamap_activity_guide.md   # YAMAP 活動記録レポートの重点チェックガイド
     └── skills/            # Claude 専用 Skill と共有正本からの生成物
@@ -247,7 +247,7 @@ lineai_aoi_profiles/
 | 暁（あかつき） | `daily message (暁): YYYY-MM-DD` | 前日の振り返り（`night_handover`。月曜は結星の `weekly_handover` も踏まえる）、朝の予定確認、タスク整理、天気予報の取得、一日の出発を導く |
 | 望（のぞみ） | `daily message (望): YYYY-MM-DD` | 近日の登山計画や下山記録を踏まえ、昼の状況に合う短い言葉を届ける |
 | 小夜（さよ） | `daily message (小夜): YYYY-MM-DD` | 一日の振り返り、完了タスク、行動記録をもとに夜の報告と画像を生成し、綴葉の `scribe_handover` がある場合はそれを「登山レポートへの想い」の素材にする（レポート自体は再読しない）。翌朝の暁へ `night_handover` で引き継ぐ（週明けの結星も7日分を読む）。画像を生成した場合は構図・情景を `image_logs` に1件記録する |
-| 門灯（もんとう） | LINE `登山開始...` → `up_mountain` | 入山直前に家族LINEグループへ登山開始を通知し、Firestore に `type: up_mountain` の記録を残す |
+| 門灯（もんとう） | LINE `登山開始...` → `up_mountain` | 入山直前に家族LINEグループへ登山開始を通知し、Firestore に `type: up_mountain` の記録を残す。今日の計画を確認できない・対象の計画を1本に絞れない場合は、家族へは送らず、本人に確認だけを送る（何本目かを添えて「登山開始」から送り直してもらう） |
 | 継灯（けいとう） | LINE `山小屋...` → `stay_mountain` | 宿泊を伴う山行でその日の宿泊地（山小屋）に到着した際、家族LINEグループへその日の行動終了を通知し、Firestore に `type: stay_mountain` の記録を残す。まだ下山はしておらず翌日も山行が続く。ユーザー個人への送信・画像生成は行わない（この日の画像は小夜モードが通常どおり生成する） |
 | 帰灯（きとう） | LINE `下山...` / `無事下山...` → `off_mountain` | 下山直後に山行を振り返り、画像をユーザーと家族グループへ送り、家族向け下山報告とユーザー向け報告を送信する。送信画像は `image_logs` に1件記録する |
 | 綴葉（つづりは） | `run_aoi_scribe`（手動起動） | ユーザーが綴った YAMAP 登山レポートを碧衣が読み解き、登山日の Firestore 記録（ユーザーの言葉・写真、門灯／継灯／帰灯の申し送り）を補助材料に加えたうえで、SNS（Twitter/X）へ**代筆投稿**する。投稿に添えるレポート画像には、レポートURLのQRコードを後付けで埋め込む。`run_aoi_scribe` スキル経由の手動起動のみで、自動トリガーはない。同日の小夜モードの前に実行する想定で、碧衣→ユーザー視点の感想を `scribe_handover` として小夜へ引き継ぐ（小夜モードが担っていたYAMAPレポート読解は本モードへ移設） |
@@ -276,7 +276,8 @@ lineai_aoi_profiles/
 | スキル | `send_line_text` / `send_line_image` / `send_line_audio` / `download_line_image` |
 | 送信仕様 | Push Message の `messages` に最大5件まで同梱可能。[`send_line_image`](.claude/skills/send_line_image/SKILL.md) / [`send_line_audio`](.claude/skills/send_line_audio/SKILL.md) はメディア→テキストの順で**1リクエスト**にまとめて送信。[`send_line_text`](.claude/skills/send_line_text/SKILL.md) はテキスト単独送信用 |
 | 送信先指定 | `send_line_*` は `--destination user\|group\|both` に対応。`group` / `both` では `LINE_DESTINATION_GROUP_ID` を使用 |
-| 送信失敗時 | Push 失敗（429・クオータ等）時は [LINE 送信失敗時の Firestore 退避](.claude/docs/line_send_fallback.md) に従い `put_firestore_doc` で `type: line_undelivered` に退避 |
+| 送信結果 | `send_line_*` の CLI は宛先ごとの結果（`sent` / `failed` / `unknown` / `not_attempted`）を1行の JSON で返す。LINE の 4xx 応答と接続前のネットワークエラーは失敗、5xx 応答と接続後に切れたものは結果不明とする。判定と再試行の条件は [aoi_constraints.md](.claude/rules/aoi_constraints.md) の「送信結果の判定」を正とする |
+| 送信失敗時 | 最後まで失敗した宛先の分だけ、[LINE 送信失敗時の Firestore 退避](.claude/docs/line_send_fallback.md) に従い `put_firestore_doc` で `type: line_undelivered` に退避する。結果不明の宛先は再送も退避もしない |
 | 画像取得の期限 | 受け取った画像は、Webhook が受信時に Cloudinary へ非公開（`authenticated`）で保存する（チェックイン用アカウントの画像も同じ。取得時は `--channel checkin` を付ける）。[`download_line_image`](.claude/skills/download_line_image/SKILL.md) はまず Cloudinary から取得し、無ければ LINE から取得する。`notes` の `line_image` に残るのはメッセージIDだけで、Cloudinary 上の名前はメッセージIDから決まる。Cloudinary に無い画像（保存の仕組みより前に届いたもの・保存に失敗したもの）は LINE 側の保存期間内しか取得できず、期間を過ぎた過去日の画像は取得できない。登山日から日を置いて動く綴葉モードはこれを前提とし、写真から読み取った内容は帰灯・継灯モードの記録に言葉として残す |
 
 ### Google Calendar API

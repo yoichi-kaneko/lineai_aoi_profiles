@@ -1,6 +1,6 @@
 ---
 name: send_line_text
-description: LINEにテキストメッセージのみを単独で送信する。画像や音声に添える本文は send_line_image / send_line_audio を使う。送信失敗時は line_undelivered として Firestore に退避する。環境変数で設定されたアクセストークンと送信先ユーザーID/グループIDを使用し、プッシュ通知で送る。送信先はuser（デフォルト）/group/bothから選択可能。
+description: LINEにテキストメッセージのみを単独で送信する。画像や音声に添える本文は send_line_image / send_line_audio を使う。宛先ごとの送信結果をJSONで返し、送信に失敗した宛先の分だけ line_undelivered として Firestore に退避する。環境変数で設定されたアクセストークンと送信先ユーザーID/グループIDを使用し、プッシュ通知で送る。送信先はuser（デフォルト）/group/bothから選択可能。
 ---
 
 # send_line_text
@@ -76,14 +76,34 @@ pnpm exec tsx src/line/send_text.ts {destination_option} "tmp/line_message.txt"
 ```
 
 - destination が指定されている場合は `--destination user|group|both` をファイルパスの前に追加してください。指定なしの場合はオプション不要です。
+- `both` は宛先ごとに結果が分かれることがあります。宛先ごとに本文を変える場合は、`user` / `group` を1回ずつ呼び出してください。
 
-コマンドが成功したら、メッセージを送信した旨をユーザーに報告してください。
+実行後は、下の「送信結果の読み方」に従って宛先ごとの結果を確かめ、その結果のとおりに報告してください。
+
+## 送信結果の読み方
+
+CLI は、送信を試みた場合も送信の前で止まった場合も、宛先ごとの結果を1行の JSON で標準出力へ書きます。すべての宛先へ送信できたときだけ終了コード0で終わります。判定の区分は [aoi_constraints.md の「送信結果の判定」](../../rules/aoi_constraints.md) を正とします。
+
+```json
+{"results":[{"destination":"user","stage":"push","status":"sent"},{"destination":"group","stage":"push","status":"failed","httpStatus":429,"retryable":true}]}
+```
+
+| `status` | 区分 | 次に行うこと |
+|---|---|---|
+| `sent` | 成功 | この宛先へは再送しない |
+| `failed` | 失敗（LINE の 4xx 応答、または接続できなかった） | `retryable` が `true` のときだけ、`--destination` に**その宛先だけ**を指定して1回やり直す。最後まで `failed` なら、下の「送信失敗時」に従って退避する |
+| `unknown` | 結果不明（LINE の 5xx 応答、接続した後に切れた など） | 再送も退避もしない |
+| `not_attempted` | 未試行（本文ファイルの読み込みや環境変数の不備で、送信の前に止まった。原因は標準エラーに出る） | 本文の保存漏れのように直せる原因なら、直して1回だけ実行し直す。直せなければ退避せず、呼び出し元のモードの手順に従う |
+
+- 時間切れでバックグラウンドへ回った場合は、完了を確かめてから JSON を読んでください。JSON を確かめられないまま終える場合は、すべての宛先を**結果不明**として扱います。
+- 引数の不足や `--destination` の値の誤りでは、JSON を出さずに終了コード1で終わります。送信は行われていないため、引数を直して実行し直してください。
+- 標準エラーには、成功しなかった宛先ごとに区分と HTTP ステータスなどの要約が出ます。送信先の ID や本文は出しません。
 
 ## 送信失敗時（Firestore 退避）
 
-CLI が非ゼロ終了した場合、または 429・クオータ・レート制限などで送信できなかった場合は、**[LINE 送信失敗時の Firestore 退避](../../docs/line_send_fallback.md)** に従い、**`put_firestore_doc` スキル**で `type: line_undelivered` を指定して保存してください。
+「送信結果の読み方」で最後まで `failed` だった宛先について、**[LINE 送信失敗時の Firestore 退避](../../docs/line_send_fallback.md)** に従い、**`put_firestore_doc` スキル**で `type: line_undelivered` を指定して保存してください。
 
 - 本文は LINE に送る予定だったテキストと**同一**
 - `[media:text]`、`[destination:…]` の書式は退避ドキュメントを参照
-- `--destination both` のときは `user` / `group` それぞれ 1 件ずつ退避
+- 退避するのは `failed` の宛先の分だけ（`both` で片方だけ失敗した場合は、その宛先の1件だけ）
 - **`from_aoi` には保存しない**（引き継ぎ要約用の type とは別）

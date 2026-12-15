@@ -1,6 +1,6 @@
 ---
 name: send_line_audio
-description: 音声ファイル（mp3）をCloudinaryにアップロードし、そのURL・再生時間と添えるテキストを使ってLINEに音声＋テキストを1回のプッシュで送信する。表示順は音声→テキスト。送信失敗時は line_undelivered として Firestore に退避する。環境変数で設定されたアクセストークンと送信先ユーザーID/グループIDを使用。送信先はuser（デフォルト）/group/bothから選択可能。
+description: 音声ファイル（mp3）をCloudinaryにアップロードし、そのURL・再生時間と添えるテキストを使ってLINEに音声＋テキストを1回のプッシュで送信する。表示順は音声→テキスト。宛先ごとの送信結果をJSONで返し、送信に失敗した宛先の分だけ line_undelivered として Firestore に退避する。環境変数で設定されたアクセストークンと送信先ユーザーID/グループIDを使用。送信先はuser（デフォルト）/group/bothから選択可能。
 ---
 
 # send_line_audio
@@ -73,10 +73,14 @@ pnpm exec tsx src/line/send_audio.ts {destination_option} "{url}" "{duration}" "
 - テキスト本文は引数で直接渡さず、`tmp/line_message.txt` 経由で受け渡します。スクリプトがファイルを読み込み、**書いた内容（実際の改行を含む）をそのまま**送信します。`\n` への置換やクォート処理は不要です。
 - destination が指定されている場合は `--destination user|group|both` を先頭に追加してください。指定なしの場合はオプション不要です。
 
-5. コマンドが成功したら、音声とテキストを送信した旨をユーザーに報告してください。
+5. 宛先ごとの結果を確かめ、その結果のとおりに報告してください。出力の形式・読み方とやり直しの条件は、[send_line_text の「送信結果の読み方」](../send_line_text/SKILL.md#送信結果の読み方) と同じです。手順4をやり直すときも、手順1・2（アップロード）は行わず、得た `url` / `duration` をそのまま使います。
 
 **音声送信のあとに `send_line_text` を別途呼び出さないでください。** テキストは本スキルに含めて送ります。
 
+## 送信の前で止まった場合（未試行）
+
+手順1〜3で止まった場合、LINE への送信は**未試行**です。`line_undelivered` へは退避しません。アップロード（手順1）が失敗した場合の扱いは、[send_line_image の「送信の前で止まった場合」](../send_line_image/SKILL.md#送信の前で止まった場合未試行) と同じです（`originalUrl` を `url` と読み替えます）。
+
 ## 送信失敗時（Firestore 退避）
 
-ステップ3の LINE 送信が失敗した場合（非ゼロ終了、429・クオータ等）は、Cloudinary アップロード済みであれば **`url` / `duration` を含め**、**[LINE 送信失敗時の Firestore 退避](../../docs/line_send_fallback.md)** に従い **`put_firestore_doc`** で `type: line_undelivered` を保存してください。添えるテキストは送信予定と同一、`[media:audio]` を使用。`both` のときは宛先ごとに 1 件ずつ退避します。
+手順4の LINE 送信で最後まで `failed` だった宛先について、**`url` / `duration` を含め**、**[LINE 送信失敗時の Firestore 退避](../../docs/line_send_fallback.md)** に従い **`put_firestore_doc`** で `type: line_undelivered` を保存してください。添えるテキストは送信予定と同一、`[media:audio]` を使用。退避するのは `failed` の宛先の分だけです。

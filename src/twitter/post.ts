@@ -140,10 +140,20 @@ async function main() {
 
   if (imageFilePath) {
     const image = readUploadImage(imageFilePath);
-    const mediaId = await client.v2.uploadMedia(image.data, {
-      media_type: image.mediaType,
-      media_category: image.mediaCategory,
-    });
+    let mediaId: string;
+    try {
+      mediaId = await client.v2.uploadMedia(image.data, {
+        media_type: image.mediaType,
+        media_category: image.mediaCategory,
+      });
+    } catch (error) {
+      // 投稿の前段で止まったことを、投稿そのものの失敗・結果不明と区別できるようにする
+      console.error(
+        "画像のアップロードに失敗しました。投稿は行っていません:",
+        error instanceof Error ? error.message : String(error),
+      );
+      process.exit(1);
+    }
     const result = await client.v2.tweet({
       text,
       media: { media_ids: [mediaId] },

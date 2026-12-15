@@ -1,4 +1,4 @@
-import { readMessageText, parseArgs, pushMessagesToDestinations, handleCliError } from "./client";
+import { parseArgs, readMessageText, runPushCli } from "./client";
 
 async function main() {
   const { destination, remaining } = parseArgs(process.argv.slice(2));
@@ -22,14 +22,13 @@ async function main() {
     process.exit(1);
   }
 
-  const message = readMessageText(messageFilePath);
-
-  await pushMessagesToDestinations(destination, [
+  await runPushCli(destination, () => [
     { type: "audio", originalContentUrl, duration },
-    { type: "text", text: message },
+    { type: "text", text: readMessageText(messageFilePath) },
   ]);
-
-  console.log("音声とテキストメッセージを送信しました。");
 }
 
-main().catch(handleCliError);
+main().catch((error: unknown) => {
+  console.error("エラーが発生しました:", error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

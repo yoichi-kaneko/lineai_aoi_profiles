@@ -1,6 +1,7 @@
 import { resolve } from "path";
 import { fileURLToPath } from "url";
 import { Timestamp } from "firebase-admin/firestore";
+import { CalendarDateError, resolveJstCalendarDateRange } from "./calendarDate";
 import { isNoteType } from "./noteTypes";
 import {
   finishFirestoreCli,
@@ -24,8 +25,10 @@ export interface GetDocsOptions {
   collection: string;
   dateFrom: string;
   dateTo: string;
+  /** `dateFrom` の JST 00:00 */
   startDate: Date;
-  endDate: Date;
+  /** `dateTo` の翌日の JST 00:00（この時刻は含まない） */
+  endBefore: Date;
   /** `--type` による絞り込み対象。未指定時は `undefined`（全件取得）。 */
   types?: string[];
 }
@@ -110,36 +113,26 @@ export function parseTypeFilter(rawValues: string[], collection: string): string
   return types;
 }
 
-/** `dateFrom` の 0:00:00 〜 `dateTo` の 23:59:59.999 を実行環境のローカル時刻で組み立てる。 */
+/**
+ * `dateFrom` の JST 00:00 から `dateTo` の翌日 JST 00:00 の手前までを組み立てる。
+ *
+ * 実行環境のタイムゾーンに依存せず、JST の暦日として範囲を決める。`date` を UTC 00:00 で
+ * 表した新しい値と、東京の環境の CLI がローカル午前0時（JST 00:00）で書いた旧い値の
+ * どちらも、同じ暦日の範囲に入る（詳細は `calendarDate.ts`）。
+ */
 export function resolveDateRange(
   dateFrom: string,
   dateTo: string
-): { startDate: Date; endDate: Date } {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
-    throw new ArgumentError("日付は YYYY-MM-DD 形式で指定してください");
+): { startDate: Date; endBefore: Date } {
+  try {
+    const { start, endBefore } = resolveJstCalendarDateRange(dateFrom, dateTo);
+    return { startDate: start, endBefore };
+  } catch (error) {
+    if (error instanceof CalendarDateError) {
+      throw new ArgumentError(error.message);
+    }
+    throw error;
   }
-
-  const [fromYear, fromMonth, fromDay] = dateFrom.split("-").map(Number);
-  const [toYear, toMonth, toDay] = dateTo.split("-").map(Number);
-  const startDate = new Date(fromYear, fromMonth - 1, fromDay, 0, 0, 0, 0);
-  const endDate = new Date(toYear, toMonth - 1, toDay, 23, 59, 59, 999);
-
-  if (
-    startDate.getFullYear() !== fromYear ||
-    startDate.getMonth() !== fromMonth - 1 ||
-    startDate.getDate() !== fromDay ||
-    endDate.getFullYear() !== toYear ||
-    endDate.getMonth() !== toMonth - 1 ||
-    endDate.getDate() !== toDay
-  ) {
-    throw new ArgumentError("日付が不正です。存在する日付を YYYY-MM-DD 形式で指定してください");
-  }
-
-  if (startDate > endDate) {
-    throw new ArgumentError("dateFrom は dateTo 以前の日付を指定してください");
-  }
-
-  return { startDate, endDate };
 }
 
 /** コマンドライン引数から取得条件を組み立てる。不正な指定は {@link ArgumentError} を投げる。 */
@@ -154,10 +147,10 @@ export function resolveOptions(argv: string[]): GetDocsOptions {
     throw new ArgumentError("dateFrom と dateTo を指定してください", true);
   }
 
-  const { startDate, endDate } = resolveDateRange(dateFrom, dateTo);
+  const { startDate, endBefore } = resolveDateRange(dateFrom, dateTo);
   const types = parseTypeFilter(flags["type"] ?? [], collection);
 
-  return { collection, dateFrom, dateTo, startDate, endDate, ...(types ? { types } : {}) };
+  return { collection, dateFrom, dateTo, startDate, endBefore, ...(types ? { types } : {}) };
 }
 
 /**
@@ -233,7 +226,7 @@ async function main() {
     throw error;
   }
 
-  const { collection, dateFrom, dateTo, startDate, endDate, types } = options;
+  const { collection, dateFrom, dateTo, startDate, endBefore, types } = options;
 
   const db = initFirestore();
 
@@ -241,7 +234,7 @@ async function main() {
     db
       .collection(collection)
       .where("date", ">=", Timestamp.fromDate(startDate))
-      .where("date", "<=", Timestamp.fromDate(endDate))
+      .where("date", "<", Timestamp.fromDate(endBefore))
       .get(),
     `コレクション ${collection} の取得`,
     "read"

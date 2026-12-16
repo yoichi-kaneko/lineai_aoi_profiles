@@ -67,6 +67,6 @@ pnpm exec tsx src/firebase/put_log.ts "{date}" "scribe"
 
 | フィールド  | 型        | 内容                                   |
 | ----------- | --------- | -------------------------------------- |
-| date        | Timestamp | 実行対象日（引数の日付）               |
+| date        | Timestamp | 実行対象日（引数の JST の暦日。UTC 00:00 で保存） |
 | mode        | string    | 実行した標準モードキー（`scribe`）     |
 | createdAt   | Timestamp | ログ保存日時                           |

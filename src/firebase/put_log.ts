@@ -1,4 +1,7 @@
+import { resolve } from "path";
+import { fileURLToPath } from "url";
 import { Timestamp } from "firebase-admin/firestore";
+import { CalendarDateError, toStoredCalendarDate } from "./calendarDate";
 import { isRunLogMode, type RunLogMode } from "./runLogModes";
 import {
   finishFirestoreCli,
@@ -6,6 +9,27 @@ import {
   initFirestore,
   withFirestoreTimeout,
 } from "./client";
+
+/** `run_logs` に追加するドキュメント */
+export interface RunLogDoc {
+  /** 実行対象の JST の暦日（UTC 00:00 で表す） */
+  date: Timestamp;
+  mode: RunLogMode;
+  /** 記録した時刻（午前0時に丸めない） */
+  createdAt: Timestamp;
+}
+
+/**
+ * `run_logs` に追加するドキュメントを組み立てる。
+ * 日付が不正な場合は {@link CalendarDateError} を投げる。
+ */
+export function buildRunLogDoc(date: string, mode: RunLogMode, now: Date): RunLogDoc {
+  return {
+    date: Timestamp.fromDate(toStoredCalendarDate(date)),
+    mode,
+    createdAt: Timestamp.fromDate(now),
+  };
+}
 
 async function main() {
   const date = process.argv[2];
@@ -25,30 +49,18 @@ async function main() {
   }
   const mode: RunLogMode = modeArg;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    console.error("日付は YYYY-MM-DD 形式で指定してください");
-    process.exit(1);
-  }
-
-  const [year, month, day] = date.split("-").map(Number);
-  const dateValue = new Date(year, month - 1, day);
-
-  if (
-    dateValue.getFullYear() !== year ||
-    dateValue.getMonth() !== month - 1 ||
-    dateValue.getDate() !== day
-  ) {
-    console.error("日付が不正です。存在する日付を YYYY-MM-DD 形式で指定してください");
-    process.exit(1);
+  let docData: RunLogDoc;
+  try {
+    docData = buildRunLogDoc(date, mode, new Date());
+  } catch (error) {
+    if (error instanceof CalendarDateError) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
   }
 
   const db = initFirestore();
-
-  const docData = {
-    date: Timestamp.fromDate(dateValue),
-    mode,
-    createdAt: Timestamp.fromDate(new Date()),
-  };
 
   const docRef = await withFirestoreTimeout(
     db.collection("run_logs").add(docData),
@@ -61,4 +73,9 @@ async function main() {
   await finishFirestoreCli(db);
 }
 
-main().catch(handleFirestoreCliError);
+const isDirectRun =
+  !!process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]);
+
+if (isDirectRun) {
+  main().catch(handleFirestoreCliError);
+}

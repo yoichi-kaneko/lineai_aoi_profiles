@@ -34,6 +34,8 @@ test/
 ├── firebase/
 │   ├── noteTypes.test.ts      # NOTE_TYPE の許可値
 │   ├── runLogModes.test.ts    # JST 時間帯境界（日次モードの判定・結星の実行時間帯）
+│   ├── calendarDate.test.ts   # date（JST の暦日）の書き込み表現と読み取り範囲。東京・UTC の環境の組み合わせと旧表現の混在
+│   ├── has_log.test.ts        # run_logs の確認の引数解釈・mode の照合。記録と確認の環境が異なる場合
 │   └── get_docs.test.ts       # 取得条件の解釈（--type / --collection / 日付範囲）・type 絞り込み・出力整形
 ├── geo/
 │   ├── places.test.ts             # 候補の検証・同じ地点のまとめ・距離計算
@@ -103,6 +105,9 @@ CLI スクリプトをテスト対象にする場合は、`main()` の実行を
 - `src/yamap/fetch_activity.ts`
 - `src/google_calendar/get_events.ts`
 - `src/firebase/get_docs.ts`
+- `src/firebase/calendarDate.ts`
+- `src/firebase/has_log.ts`（引数解釈と mode の照合）
+- `src/firebase/put_doc.ts` / `src/firebase/put_log.ts`（保存するドキュメントの組み立て）
 - `src/checkin/get_checkins.ts`
 - `src/firebase/noteTypes.ts`
 - `src/firebase/runLogModes.ts`

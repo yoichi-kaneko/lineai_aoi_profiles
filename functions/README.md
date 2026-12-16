@@ -60,6 +60,7 @@ LINE Webhook からのリクエストを受け取る HTTP 関数。
 - 未対応のメッセージタイプはエラーをスローする
 - テキストメッセージの内容が特定のキーワードで始まる場合、Firestore への保存後に EC2 コマンドを実行する（後述）
 - 応答対象の特定が必要なモード（`talk`）では、保存したドキュメントの ID とイベント由来の JST 投稿日をコマンドへ渡す。ID が取得できない場合・保存に失敗した場合は起動しない
+- `notes` の `date` は投稿日（JST の暦日）を UTC 00:00 で表し、`createdAt` は登録した時刻を持つ（`src/lib/jstDate.ts`）。碧衣側の CLI（`put_firestore_doc` / `run_logs` の記録）も同じ表現で書き込み、取得側は JST の1日分の範囲で読む（[../src/firebase/calendarDate.ts](../src/firebase/calendarDate.ts)）。日をまたいで起動した響の対象日も、実行日ではなく投稿日である
 
 #### フィードバックの振り分け
 

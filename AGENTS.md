@@ -47,6 +47,7 @@ pnpm check:functions-lock        functions/package-lock.json と package.json �
 - テスト対象の判断ロジックは副作用から分離して export し、CLI の `main()` は直接実行時だけ呼ぶ。テストは `test/` に置く。
 - Firestore CLI は `src/firebase/client.ts` の初期化、タイムアウト、終了、エラー処理を再利用し、個別に Firestore を構築しない（`initializeApp` / `getFirestore` も呼ばない）。
 - JSON 形式の資格情報は `src/util/credentials.ts` の `loadJsonCredential()` で読み、パスを直接読み込まない。Google OAuth では `src/util/google_oauth.ts` の共通処理も使う。
+- Firestore の `date`（JST の暦日）は `src/firebase/calendarDate.ts` で変換し、実行環境のローカル時刻で組み立てない。
 
 ## Explicit Non-Goals
 

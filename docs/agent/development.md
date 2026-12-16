@@ -83,6 +83,7 @@ lineai_aoi_profiles/
 - テストしたい判断ロジックは I/O から分離して export する。`main()` は直接実行時だけ呼び、import で外部処理を開始しない。
 - Firestore CLI は `src/firebase/client.ts` の `initFirestore()`、`withFirestoreTimeout()`、`finishFirestoreCli()`、`handleFirestoreCliError()` を使用する。Firestore を個別に構築せず、`initializeApp` / `getFirestore` も書かない。`initFirestore()` は firebase-admin の `getFirestore()` を経由せず、サービスアカウントの認証クライアントを `auth` として渡して Firestore を直接構築する（`getFirestore()` が渡す `credentials` オプションは google-auth-library 11 以降で非推奨警告を出すため）。
 - JSON 形式の資格情報は `src/util/credentials.ts` の `loadJsonCredential()` で読み、`readFileSync` でパスを直接読み込まない。Google OAuth の資格情報とトークンには `src/util/google_oauth.ts` の共通処理も使う。
+- Firestore の `date`（記録の対象となる JST の暦日）は `src/firebase/calendarDate.ts` で変換する。書き込みは `toStoredCalendarDate()`（JST の年月日を UTC 00:00 で表す。Webhook の `functions/src/lib/jstDate.ts` と同じ表現）、読み取りは `resolveJstCalendarDateRange()`（JST の1日分の範囲。過去に JST 00:00 で書かれた値も拾う）を使い、`new Date(year, month - 1, day)` のような実行環境のローカル時刻で組み立てない。`createdAt` などの実時刻は丸めない。
 
 ## パッケージ管理と検査
 

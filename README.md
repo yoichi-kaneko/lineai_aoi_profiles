@@ -380,6 +380,7 @@ lineai_aoi_profiles/
 | サービスURL | https://firebase.google.com/docs/firestore?hl=ja |
 | スキル | `get_firestore_docs` / `put_firestore_doc` / `review_image_feedback`（画像フィードバックの定期レビュー） |
 | `type` 定義 | `notes` コレクションの `type` は `src/firebase/noteTypes.ts` の `NOTE_TYPE` を正とする（日跨ぎ引き継ぎは `night_handover`）。専用コレクション（`image_logs` 等）の `type` はコレクション内識別用の別系統 |
+| `date` の表現 | 各コレクションの `date` は、記録の対象となる JST の暦日を表す（登録した時刻は `createdAt`）。Webhook と CLI（`put_firestore_doc` / `src/firebase/put_log.ts`）は、JST の年月日を UTC 00:00 で表した値を書き込む。読み取り（`get_firestore_docs` / `src/firebase/has_log.ts`）は JST の1日分の範囲で照合するため、CLI が実行環境のローカル午前0時で書いた過去の値（東京の環境なら JST 00:00）も同じ暦日として拾う。変換は `src/firebase/calendarDate.ts` に集約し、実行環境のタイムゾーンに依存しない |
 | 取得仕様 | `get_firestore_docs` は `dateFrom` / `dateTo` による日付範囲指定で取得する。`--collection` オプションで `notes` 以外の専用コレクションも読み書きできる（デフォルトは `notes`で後方互換。`notes` 以外は `NOTE_TYPE` 検証をバイパス） |
 | 絞り込み | `get_firestore_docs` の `--type "line_text,line_image"`（繰り返し指定も可）で `type` を絞り込める。数日以上の範囲を取得すると長文の引き継ぎ記録でレスポンスが大きくなるため、使う `type` が決まっている処理では絞って取得する。 |
 | Cloud Functions | `functions/src/receiveLineMessage/`（LINE Webhook 受信 → Firestore 保存 → 画像は Cloudinary へ非公開で保存 → 必要に応じて EC2 コマンド実行）、`functions/src/receiveCheckinMessage/`（チェックイン用アカウントの Webhook 受信 → `checkin_logs` へ保存 → 画像は Cloudinary へ非公開で保存） |

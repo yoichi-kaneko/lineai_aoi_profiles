@@ -1,32 +1,20 @@
 /**
- * Firestore の `notes` コレクションにおける `type` フィールドの取りうる値。
- * スキル・モード文書での説明は本ファイルの JSDoc を正とする。
+ * Webhook（受信側）で扱う、Firestore の `notes` コレクションの `type` の値。
+ * 値と説明の正本はルートの `src/firebase/noteTypes.ts` で、各値の意味はそちらの JSDoc を参照する。
+ * ここには受信側で許可する範囲だけを置き、ルートだけにある値（`scribe_handover` など）は持たない。
+ * Webhook が書き込む `LINE_TEXT` / `LINE_IMAGE` は、ルートの `test/firebase/noteTypes.test.ts` で値の一致を確かめる。
  */
 export const NOTE_TYPE = {
-  /**
-   * 碧衣（エージェント）から後続モードへの引き継ぎメモ。`put_firestore_doc` のデフォルト。
-   * 響（talk）モードの申し送りもこの type で、本文の先頭が `【響】` で始まる（同じ日に複数並びうる）。
-   */
   FROM_AOI: "from_aoi",
-  /** 帰灯モードが下山直後に残す記録。noon / night が帰灯の実行有無を識別するために参照する。 */
   OFF_MOUNTAIN: "off_mountain",
-  /** 門灯モードが入山連絡（家族グループへの送信）後に残す記録。後続モードが山行コンテキストを把握するために参照する。 */
   UP_MOUNTAIN: "up_mountain",
-  /** 継灯モードが山小屋到着連絡（家族グループへの送信）後に残す記録。まだ下山しておらず翌日も山行が続くことを示し、小夜モードが山中泊コンテキストを把握するために参照する。 */
   STAY_MOUNTAIN: "stay_mountain",
-  /** ユーザーが LINE から送信したテキストメッセージを Webhook で記録したもの。 */
+  /** `receiveLineMessage` がユーザーのテキストメッセージを記録するときに書き込む。 */
   LINE_TEXT: "line_text",
-  /** ユーザーが LINE から送信した画像メッセージを Webhook で記録したもの（description に messageId 等）。 */
+  /** `receiveLineMessage` がユーザーの画像メッセージを記録するときに書き込む。 */
   LINE_IMAGE: "line_image",
-  /** Google Apps Script 等から共有された位置情報URL（YAMAPから共有される）。 */
   LOCATION_URL: "location_url",
-  /**
-   * 碧衣が LINE Messaging API で送信しようとしたが失敗し、Firestore に退避した内容。
-   * `description` は送信予定のテキスト（および画像・音声の場合は Cloudinary URL 等）と同一粒度。
-   * 入方向の `line_text` / `line_image` や、後続向け要約の `from_aoi` とは別。
-   */
   LINE_UNDELIVERED: "line_undelivered",
-  /** 小夜モードが翌朝の暁モードへ残す一日の概要・引き継ぎメモ。`date` は振り返り対象日（前日）を指定する。 */
   NIGHT_HANDOVER: "night_handover",
 } as const;
 

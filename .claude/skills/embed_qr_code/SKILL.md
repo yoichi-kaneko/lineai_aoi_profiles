@@ -19,7 +19,7 @@ description: 画像にURLのQRコードを埋め込む。ベース画像のパ�
 
 ## 事前準備
 
-依存パッケージ（`qrcode` / `sharp`）は [README の導入手順](../../../README.md#3-開発環境のセットアップ) で導入します。
+依存パッケージ（`qrcode` / `sharp`）は、初回のみプロジェクトルートで `pnpm install` を実行して導入します。
 
 ## Claudeへの指示
 

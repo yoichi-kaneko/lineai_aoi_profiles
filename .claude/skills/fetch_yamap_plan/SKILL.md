@@ -29,7 +29,7 @@ https://yamap.com/plans/code/{CODE}/printing  # 末尾の /printing は自動的
 
 ## 事前準備
 
-依存パッケージは [README の導入手順](../../../README.md#3-開発環境のセットアップ) で導入します。
+依存パッケージは、初回のみプロジェクトルートで `pnpm install` を実行して導入します。
 
 ## 実行方法
 

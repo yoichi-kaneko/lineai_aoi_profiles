@@ -14,6 +14,12 @@
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Firestore の Timestamp が表せる最も早い時刻（0001-01-01T00:00:00Z）。
+ * `Date.UTC` は 0〜99 年を 1900 年代と解釈するため、ミリ秒の値で持つ。
+ */
+const FIRESTORE_MIN_TIMESTAMP_MS = -62135596800 * 1000;
+
 /** 暦日の指定が不正なときの例外。CLI では引数の指定ミスとして扱う。 */
 export class CalendarDateError extends Error {
   constructor(message: string) {
@@ -26,7 +32,8 @@ export class CalendarDateError extends Error {
  * "YYYY-MM-DD" を検証し、その暦日の UTC 00:00 を返す。
  *
  * 形式が違う場合と、存在しない日付（2026-02-30 など。`Date` では翌月へ繰り上がる）の場合は
- * {@link CalendarDateError} を投げる。
+ * {@link CalendarDateError} を投げる。0000 年は Firestore の Timestamp で表せないため、
+ * 同じく {@link CalendarDateError} を投げる。
  */
 function parseCalendarDateToUtcMs(ymd: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
@@ -34,6 +41,10 @@ function parseCalendarDateToUtcMs(ymd: string): number {
   }
 
   const [year, month, day] = ymd.split("-").map(Number);
+  if (year < 1) {
+    throw new CalendarDateError("日付は 0001-01-01 以降を指定してください");
+  }
+
   const date = new Date(0);
   // Date.UTC は 0〜99 年を 1900 年代と解釈するため、setUTCFullYear で年をそのまま設定する
   date.setUTCFullYear(year, month - 1, day);
@@ -80,7 +91,9 @@ export function resolveJstCalendarDateRange(dateFrom: string, dateTo: string): J
   }
 
   return {
-    start: new Date(fromUtcMs - JST_OFFSET_MS),
+    // 0001-01-01 の JST 00:00 は Timestamp の下限より前になるため、下限で切り詰める。
+    // 下限より前の値は Firestore に保存できないので、切り詰めても拾い漏れは生じない
+    start: new Date(Math.max(fromUtcMs - JST_OFFSET_MS, FIRESTORE_MIN_TIMESTAMP_MS)),
     endBefore: new Date(toUtcMs + DAY_MS - JST_OFFSET_MS),
   };
 }

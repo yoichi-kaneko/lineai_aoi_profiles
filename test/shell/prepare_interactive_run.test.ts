@@ -44,10 +44,11 @@ function setupWorkDir(): string {
   mkdirSync(join(dir, "tmp"), { recursive: true });
   writeFileSync(join(dir, "tmp", IN_USE_FILE), IN_USE_CONTENT, "utf-8");
 
-  // 本物の掃除を呼びつつ、呼ばれたことを記録する
+  // 本物の掃除を呼びつつ、呼ばれたことを記録する。STUB_REFRESH_EXIT で掃除の失敗を再現する
   writeExecutable(join(dir, "refresh_tmp.sh"), [
     "#!/bin/bash",
     'echo "refresh" >> "$(dirname "$0")/events.txt"',
+    'if [ "${STUB_REFRESH_EXIT:-0}" -ne 0 ]; then exit "$STUB_REFRESH_EXIT"; fi',
     'exec bash "$(dirname "$0")/refresh_tmp_real.sh"',
   ]);
 
@@ -203,6 +204,23 @@ describeShell("prepare_interactive_run.sh の weekly", () => {
     ]);
   });
 
+  it("判定の途中で日付が変わっても、判定が通ったあとの日付で run_logs を確かめて出力する", () => {
+    // 日曜の深夜に起動し、時間帯の判定の間に月曜へ変わった状況を、date の差し替えで再現する
+    writeFileSync(join(workDir, "dates.txt"), "2026-12-20\n2026-12-21\n", "utf-8");
+    writeExecutable(join(workDir, "date"), [
+      "#!/bin/bash",
+      'f="$(dirname "$0")/dates.txt"',
+      'head -n 1 "$f"',
+      'tail -n +2 "$f" > "$f.next" && mv "$f.next" "$f"',
+    ]);
+
+    const result = run(["weekly"]);
+
+    expect(result.status).toBe(0);
+    expect(parseReady(result.stdout).date).toBe("2026-12-21");
+    expect(events()).toContain("pnpm exec tsx src/firebase/has_log.ts 2026-12-21 weekly");
+  });
+
   it("時間帯の外では run_logs も確かめず、tmp/ に触れずに中断する", () => {
     const result = run(["weekly"], { STUB_WEEKLY_WINDOW_EXIT: "1" });
 
@@ -257,6 +275,15 @@ describeShell("prepare_interactive_run.sh の作業領域", () => {
       expect(result.stderr).toContain("使用中");
     }
   );
+
+  it("掃除に失敗したら、掃除の失敗と分かるように伝えて、モードと日付を出さずに中断する", () => {
+    const result = run(["scribe"], { STUB_REFRESH_EXIT: "1" });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("tmp/ の掃除に失敗しました");
+    expect(events()).toContain("refresh");
+  });
 
   it("掃除はロックファイルを消さない", () => {
     writeFileSync(join(workDir, "tmp", ".runner.lock"), "", "utf-8");

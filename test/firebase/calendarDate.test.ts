@@ -7,6 +7,7 @@
  * そのタイムゾーンで評価して作る。
  */
 
+import { Timestamp } from "firebase-admin/firestore";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CalendarDateError,
@@ -101,6 +102,21 @@ describe("toStoredCalendarDate", () => {
       expect(() => toStoredCalendarDate(ymd)).toThrow(/YYYY-MM-DD/);
     }
   );
+
+  it.each([
+    ["最も早い日付", "0001-01-01", "0001-01-01T00:00:00.000Z"],
+    ["最も遅い日付", "9999-12-31", "9999-12-31T00:00:00.000Z"],
+  ])("%sも Firestore の Timestamp として保存できる", (_label, ymd, expected) => {
+    const stored = toStoredCalendarDate(ymd);
+
+    expect(stored.toISOString()).toBe(expected);
+    expect(() => Timestamp.fromDate(stored)).not.toThrow();
+  });
+
+  it("Timestamp で表せない 0000 年は拒否する", () => {
+    expect(() => toStoredCalendarDate("0000-01-01")).toThrow(CalendarDateError);
+    expect(() => toStoredCalendarDate("0000-01-01")).toThrow(/0001-01-01 以降/);
+  });
 });
 
 describe("resolveJstCalendarDateRange", () => {
@@ -133,6 +149,25 @@ describe("resolveJstCalendarDateRange", () => {
 
   it("存在しない日付は拒否する", () => {
     expect(() => resolveJstCalendarDateRange("2026-02-28", "2026-02-29")).toThrow(CalendarDateError);
+  });
+
+  it("最も早い日付の開始は Timestamp の下限で切り詰め、その日の保存値を含める", () => {
+    const range = resolveJstCalendarDateRange("0001-01-01", "0001-01-01");
+
+    expect(range.start.toISOString()).toBe("0001-01-01T00:00:00.000Z");
+    expect(range.endBefore.toISOString()).toBe("0001-01-01T15:00:00.000Z");
+    expect(() => Timestamp.fromDate(range.start)).not.toThrow();
+    expect(() => Timestamp.fromDate(range.endBefore)).not.toThrow();
+    expect(selectInRange([{ date: toStoredCalendarDate("0001-01-01") }], range)).toHaveLength(1);
+  });
+
+  it("最も遅い日付の範囲も Timestamp として渡せる", () => {
+    const range = resolveJstCalendarDateRange("9999-12-31", "9999-12-31");
+
+    expect(range.start.toISOString()).toBe("9999-12-30T15:00:00.000Z");
+    expect(range.endBefore.toISOString()).toBe("9999-12-31T15:00:00.000Z");
+    expect(() => Timestamp.fromDate(range.start)).not.toThrow();
+    expect(() => Timestamp.fromDate(range.endBefore)).not.toThrow();
   });
 
   it("JST の深夜（23:59:59.999）はその日に含め、翌日 00:00 は含めない", () => {

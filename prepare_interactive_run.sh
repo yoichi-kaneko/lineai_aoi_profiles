@@ -16,7 +16,8 @@
 #      send_daily_line.sh と共有の tmp/.runner.lock を取り、取れたら同じロックの内側で
 #      refresh_tmp.sh を走らせる。他の実行が使用中なら掃除せずに中断する。
 #
-# 終了コードが 0 以外のときは、tmp/ に触れていない（掃除の前に中断した）。理由は標準エラーに出す。
+# 終了コードが 0 以外のときは中断であり、理由は標準エラーに出す。掃除より前の段で中断した場合は
+# tmp/ に触れていない。掃除そのものに失敗した場合だけは、一部のファイルが消えていることがある。
 #
 # ロックはこのスクリプトの終了とともに解放される。対話セッションの間ロックを持ち続けるわけでは
 # ないため、対話中に同じチェックアウトで send_daily_line.sh が動くと tmp/ が掃除されうる。
@@ -40,7 +41,13 @@ case "$KIND" in
 esac
 
 # 日本時間 (JST) の当日。POSIX TZ 形式の JST-9 を使う（一部環境で Asia/Tokyo が効かないため）
-TARGET_DATE=$(TZ='JST-9' date +%Y-%m-%d)
+jst_today() {
+  TZ='JST-9' date +%Y-%m-%d
+}
+
+# 対象日。日次は時間帯の判定より前に取る。night は 23:59 までのため、判定の途中で日付が
+# 変わっても時間帯外として中断し、前日の日付のまま進むことはない。結星は判定のあとで取り直す。
+TARGET_DATE=$(jst_today)
 
 # ------------------------------------------------------------------
 # 1. 対象・中断条件
@@ -69,6 +76,9 @@ case "$KIND" in
       exit 1
     fi
     MODE="weekly"
+    # 時間帯は月曜 00:00 に始まる。日曜の深夜に起動して判定の途中で日付が変わっても、
+    # 判定と同じ月曜の日付で run_logs を確かめて出力するよう、判定が通ったあとで取り直す
+    TARGET_DATE=$(jst_today)
 
     HAS_LOG_OUTPUT=$(pnpm exec tsx src/firebase/has_log.ts "$TARGET_DATE" "$MODE")
     HAS_LOG_EXIT=$?
@@ -109,6 +119,9 @@ else
   echo "[WARN] flock が見つからないため、他の実行が tmp/ を使用中かを確かめられません。同じチェックアウトで send_daily_line.sh などが動いていないことを確かめてから続けてください。MODE=${MODE}" >&2
 fi
 
-bash refresh_tmp.sh >&2 || exit 1
+if ! bash refresh_tmp.sh >&2; then
+  echo "[ERROR] tmp/ の掃除に失敗しました。一部のファイルは消えている可能性があります。本体には進まずに中断します。MODE=${MODE}, DATE=${TARGET_DATE}" >&2
+  exit 1
+fi
 
 printf 'mode=%s\ndate=%s\n' "$MODE" "$TARGET_DATE"

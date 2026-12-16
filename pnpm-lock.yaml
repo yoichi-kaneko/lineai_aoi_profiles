@@ -210,14 +210,14 @@ importers:
         specifier: 14.6.0
         version: 14.6.0
       google-auth-library:
-        specifier: 11.4.0
-        version: 11.4.0
+        specifier: 11.4.1
+        version: 11.4.1
       googleapis:
         specifier: 191.0.0
         version: 191.0.0
       openai:
-        specifier: 7.74.0
-        version: 7.74.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(google-auth-library@11.4.0)(undici@7.29.1)(ws@8.21.3)(zod@4.6.6)
+        specifier: 7.74.1
+        version: 7.74.1(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(google-auth-library@11.4.1)(undici@7.29.1)(ws@8.21.3)(zod@4.6.6)
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -269,8 +269,8 @@ importers:
         specifier: 2.11.0
         version: 2.11.0
       google-auth-library:
-        specifier: 11.4.0
-        version: 11.4.0
+        specifier: 11.4.1
+        version: 11.4.1
     devDependencies:
       '@types/node':
         specifier: 26.6.12
@@ -1595,8 +1595,8 @@ packages:
     resolution: {integrity: sha512-i1ydyHrqcIxXkWh/uBmVkzCvIuq5yiK2ATndIe5XxKholrG/MTYP9xGYka4sQhrbIAgGjL2B6NOE7rFaiF3fXw==}
     engines: {node: '>=18'}
 
-  google-auth-library@11.4.0:
-    resolution: {integrity: sha512-srwp45k3yG3hyZhE/RphOhRyFO5bEW7uSKtDfJ8qBL76bgP7gRO16rFbXAF1yzltPPaPLzSG+irOCrtnMONiQg==}
+  google-auth-library@11.4.1:
+    resolution: {integrity: sha512-PendZ+c9zzT1LeDURlleb9yzRsuPQbettzSNd5xZlsNPPOG774NVQhWBwa3gMBmUk0w9L9SHGVYqgj2Ed/lB+g==}
     engines: {node: '>=22'}
 
   google-gax@6.17.0:
@@ -1955,8 +1955,8 @@ packages:
   once@1.4.0:
     resolution: {integrity: sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==}
 
-  openai@7.74.0:
-    resolution: {integrity: sha512-oXCaHYpjeG8YjWS6IwO885iX3895x+b7Dfbo2McTyuhMVjPJVvhy8ptjk3jlVYjRE8Pw6Z19UoDhtLfimzrQww==}
+  openai@7.74.1:
+    resolution: {integrity: sha512-2XXU2YPPmhc9MxX6C9qmQa7WjhbTRjh3Ix1j70Etcng51iwXu3G85NT5xLgfQq+vugkn4MZd66T0kUA8cgdxFA==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
@@ -2861,7 +2861,7 @@ snapshots:
       duplexify: 4.1.3
       fast-xml-parser: 5.11.1
       gaxios: 7.3.1
-      google-auth-library: 11.4.0
+      google-auth-library: 11.4.1
       html-entities: 2.6.0
       mime: 3.0.0
       p-limit: 3.1.0
@@ -3717,7 +3717,7 @@ snapshots:
       '@firebase/database-compat': 2.1.7
       '@firebase/database-types': 1.0.22
       fast-deep-equal: 3.1.3
-      google-auth-library: 11.4.0
+      google-auth-library: 11.4.1
       jsonwebtoken: 9.0.3
       jwks-rsa: 4.1.0
     optionalDependencies:
@@ -3824,7 +3824,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  google-auth-library@11.4.0:
+  google-auth-library@11.4.1:
     dependencies:
       base64-js: 1.5.1
       ecdsa-sig-formatter: 1.0.11
@@ -3841,7 +3841,7 @@ snapshots:
       '@grpc/proto-loader': 0.8.1
       '@opentelemetry/api': 1.9.1
       duplexify: 4.1.3
-      google-auth-library: 11.4.0
+      google-auth-library: 11.4.1
       google-logging-utils: 2.2.0
       node-fetch: 3.3.2
       object-hash: 3.0.0
@@ -3859,7 +3859,7 @@ snapshots:
     dependencies:
       extend: 3.0.2
       gaxios: 7.3.1
-      google-auth-library: 11.4.0
+      google-auth-library: 11.4.1
       google-logging-utils: 2.2.0
       qs: 6.16.0
       url-template: 2.0.8
@@ -3868,7 +3868,7 @@ snapshots:
 
   googleapis@191.0.0:
     dependencies:
-      google-auth-library: 11.4.0
+      google-auth-library: 11.4.1
       googleapis-common: 9.1.0
     transitivePeerDependencies:
       - supports-color
@@ -4184,11 +4184,11 @@ snapshots:
     dependencies:
       wrappy: 1.0.2
 
-  openai@7.74.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(google-auth-library@11.4.0)(undici@7.29.1)(ws@8.21.3)(zod@4.6.6):
+  openai@7.74.1(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(google-auth-library@11.4.1)(undici@7.29.1)(ws@8.21.3)(zod@4.6.6):
     optionalDependencies:
       '@aws-sdk/credential-provider-node': 3.972.102
       '@smithy/signature-v4': 5.7.6
-      google-auth-library: 11.4.0
+      google-auth-library: 11.4.1
       undici: 7.29.1
       ws: 8.21.3
       zod: 4.6.6

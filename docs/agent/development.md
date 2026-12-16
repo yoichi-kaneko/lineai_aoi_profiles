@@ -2,50 +2,27 @@
 
 この文書は、開発タスクで必要になったときに読む詳細ガイドです。常時適用する短い規則は [AGENTS.md](../../AGENTS.md) を正本とします。碧衣の日次実行には適用しません。
 
-## ディレクトリ構成
+## ディレクトリの役割
 
-```text
-lineai_aoi_profiles/
-├── AGENTS.md                 # 開発・レビューの共通常時指示
-├── CLAUDE.md                 # Claude Code のモード切り替え
-├── README.md                 # プロジェクト概要と利用者向け説明
-├── aoi.md                    # 碧衣のメインプロファイル
-├── deploy.sh                 # EC2 のチェックアウト更新と pnpm 依存関係のインストール
-├── send_daily_line.sh        # 碧衣のモードを起動する runner
-├── prepare_interactive_run.sh # 対話起動の開始前処理（中断条件の確認とロック内での tmp/ の掃除）
-├── refresh_tmp.sh            # 作業領域 tmp/ の掃除
-├── assets/                   # 画像・綴葉のガイドと素材
-├── modes/                    # 暁・望・小夜・登山・綴葉・響・結星のモード定義
-├── src/                      # Skill の TypeScript 実装
-├── test/                     # ルート src・scripts とシェルスクリプトに対するテスト
-├── functions/                # LINE Webhook の Cloud Functions とテスト
-├── scripts/
-│   ├── sync-agent-config.mjs    # 共有 Skill の同期・差分検査
-│   ├── check-functions-lock.mjs # functions/package-lock.json の健全性検査
-│   ├── regenerate-functions-lock.mjs # functions/package-lock.json の安全な再生成
-│   └── regenerate-functions-lock.d.mts # 上記が export する判断ロジックの型宣言（テスト用）
-├── docs/
-│   └── agent/
-│       ├── development.md    # 本文書
-│       ├── git-workflow.md   # Git・PR 運用
-│       └── review-policy.md  # コードレビュー方針
-├── .agents/
-│   └── skills/               # 共有開発 Skill の正本
-│       ├── dev_ship_change/
-│       ├── dev_apply_pr_review/
-│       ├── dev_apply_todoist_request/
-│       ├── dev_handle_renovate_pr/
-│       └── dev_bundle_renovate_prs/
-├── .claude/
-│   ├── hooks/                # Claude Code 専用フック
-│   ├── rules/                # 碧衣の常時ルール
-│   ├── docs/                 # 碧衣の実行に使う補助資料
-│   ├── settings.json         # Claude Code 専用設定
-│   └── skills/               # 共有 Skill の生成物と Claude 専用 Skill
-├── .cursor/
-│   └── BUGBOT.md             # Bugbot 固有の入口
-└── .github/workflows/test.yml
-```
+ファイル単位の構成図は [README.md](../../README.md) の「5. ファイル構成について」を正本とし、ここでは各ディレクトリが何を受け持つかだけを示します。ファイルを追加・削除したときに構成説明を更新するのは [AGENTS.md](../../AGENTS.md) と README.md です（[構成変更時の文書更新](git-workflow.md#構成変更時の文書更新)）。本文書は、ディレクトリの役割や編集先が変わったときに更新します。
+
+| 場所 | 受け持つもの |
+|---|---|
+| `README.md` | 利用者向けの説明と、ファイル単位の構成図 |
+| `AGENTS.md` | 開発・レビューの常時規則と、上位の構成 |
+| `docs/agent/` | 開発・Git 運用・レビューの詳細規則。本文書は、変更内容から正本へたどる早見表を持つ |
+| `aoi.md` | 碧衣の全体の入口。モード一覧と、モード間で受け渡す記録の索引 |
+| `modes/` | 各モード固有の手順の順序と例外 |
+| `.claude/rules/` | 碧衣が常時適用する約束（キャラクター、利用者、メッセージ作法、制約） |
+| `.claude/docs/` | 碧衣が必要なときだけ読む判断手順とスキーマ |
+| `assets/` | 画像の生成ガイドラインと素材。`assets/archives/` は旧版の保管用で、現行の手順からは参照しない |
+| `.agents/skills/` | Claude Code と Codex が共有する開発 Skill の正本 |
+| `.claude/skills/` | 共有開発 Skill の生成物（直接編集しない）と、碧衣の実行用 Skill の定義 |
+| `src/`、`test/` | ローカルで動く CLI と判断処理、そのテスト。`test/` は `src/` のモジュール単位に合わせる |
+| `functions/` | ルートとは別にデプロイする LINE Webhook（Cloud Functions）。テストは `functions/test/` に置く |
+| `scripts/` | 開発・検査用の処理（共有 Skill の同期、`functions/package-lock.json` の検査と再生成）。テストは `test/scripts/` に置く |
+| `.claude/hooks/`、`.codex/`、`.github/workflows/` | クラウドセッションの環境準備と CI |
+| `.claude/settings.json`、`.cursor/`、`.coderabbit.yaml` | 各ツール固有の設定と、`AGENTS.md` へ誘導する入口 |
 
 ## 変更内容ごとの編集先
 
@@ -53,27 +30,53 @@ lineai_aoi_profiles/
 
 | 変更内容 | 主な編集先 |
 |---|---|
-| 共通フロー・モード構成 | `aoi.md` |
-| キャラクター、利用者、メッセージ作法、制約 | `.claude/rules/*.md` |
+| 共通フロー、モード構成、モード間の受け渡し | `aoi.md` |
+| キャラクター、利用者、制約 | `.claude/rules/aoi_character.md`、`.claude/rules/aoi_user_profile.md`、`.claude/rules/aoi_constraints.md` |
+| 宛先（個人・家族グループ・SNS）ごとのメッセージ作法 | `.claude/rules/aoi_messaging.md` |
 | 暁・望・小夜 | `modes/morning.md`、`modes/noon.md`、`modes/night.md` |
-| 入山・山小屋到着・下山 | `modes/up_mountain.md`、`modes/stay_mountain.md`、`modes/off_mountain.md` |
-| SNS 代筆 | `modes/scribe.md` |
+| 入山・山小屋到着・下山 | `modes/up_mountain.md`、`modes/stay_mountain.md`、`modes/off_mountain.md`。3モードと望の山行判定に共通する手順は `.claude/docs/mountain_notice_guide.md` |
+| 響（LINE での呼びかけへの応答） | `modes/talk.md` |
 | 週次（結星） | `modes/weekly.md` |
-| 画像生成 | `assets/image_guideline*.md` |
-| 綴葉の画像 | `assets/scribe_image_guideline.md` |
-| 結星の画像 | `assets/weekly_image_guideline.md` |
-| モード横断の実行手順 | `.claude/docs/*.md` |
+| モード横断の実行手順とスキーマ | `.claude/docs/*.md` |
 
 プロファイルには現在有効な判断材料だけを書きます。移行や仕様変更の経緯は追記しません。
 
+### SNS 投稿（綴葉）
+
+| 変更内容 | 主な編集先 |
+|---|---|
+| 代筆の手順 | `modes/scribe.md` |
+| 投稿本文の作法 | `.claude/rules/aoi_messaging.md` の「SNS宛（destination: sns）」 |
+| 活動記録の読み解き | `.claude/docs/yamap_activity_guide.md`（取得は `fetch_yamap_activity` Skill と `src/yamap/`） |
+| レポート画像 | `assets/scribe_image_guideline.md`（QR コードの埋め込みは `embed_qr_code` Skill と `src/image/embed_qr.ts`） |
+| 投稿の処理 | `.claude/skills/post_twitter/SKILL.md`、`src/twitter/` |
+
+### 画像制作
+
+| 変更内容 | 主な編集先 |
+|---|---|
+| 日々の画像（小夜・帰灯・響など）の構図と情景 | `assets/image_guideline.md`。山行シーンの構図は `assets/image_guideline_hike.md`、記述例は `assets/image_guideline_samples.md` |
+| 小夜の画像テーマの抽選 | `.claude/docs/night_image_theme.md` |
+| 綴葉のレポート画像 | `assets/scribe_image_guideline.md` |
+| 結星の投影画像 | `assets/weekly_image_guideline.md` |
+| 生成時に添付する参考画像と設定資料 | `assets/images/` |
+| 画像プロンプトの外部レビュー（codex）の依頼文 | `.claude/docs/codex_review.md` |
+| 画像生成ログとフィードバックのスキーマ | `.claude/docs/image_log_schema.md`、`.claude/docs/image_feedback_schema.md` |
+| ガイドラインの定期見直し | `.claude/skills/review_image_feedback/SKILL.md` |
+| 画像生成の処理 | `.claude/skills/generate_gpt_image/SKILL.md`、`src/openai/` |
+
 ### Skill と TypeScript
 
-- Claude Code 専用 Skill の定義: `.claude/skills/{skill_name}/SKILL.md`
-- Claude Code と Codex が共有する開発 Skill の正本: `.agents/skills/{skill_name}/SKILL.md`
-- Skill の実装: `src/{module}/`
-- テスト: `test/{module}/`
+| 変更内容 | 主な編集先 |
+|---|---|
+| 開発 Skill（Claude Code と Codex で共有） | `.agents/skills/{skill_name}/`。Skill を追加・削除したときは `scripts/sync-agent-config.mjs` の `skillNames` も更新する |
+| 碧衣の実行用 Skill の定義 | `.claude/skills/{skill_name}/SKILL.md` |
+| Skill の実装とテスト | `src/{module}/`、`test/{module}/` |
+| LINE Webhook | `functions/src/`、`functions/test/` |
+| Firestore の `notes` の `type` | `src/firebase/noteTypes.ts`（値と説明の正本）。Webhook が扱う値は `functions/src/firebase/noteTypes.ts` にも置き、Webhook が書き込む値がルートと一致することを `test/firebase/noteTypes.test.ts` で確かめる |
+| 開発・検査用の処理 | `scripts/`、`test/scripts/` |
 
-共有 Skill の `.claude/skills/` 側は生成物です。正本を編集して `pnpm agent-config:sync` を実行し、`pnpm agent-config:check` で一致を確認します。
+共有 Skill の `.claude/skills/` 側は生成物です。正本を編集して `pnpm agent-config:sync` を実行し、`pnpm agent-config:check` で一致を確認します。`.agents/skills/` に `skillNames` へ登録していないディレクトリがあると、同期も検査も失敗します。
 
 ## TypeScript 実装
 

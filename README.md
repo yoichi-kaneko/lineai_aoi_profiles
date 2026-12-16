@@ -152,6 +152,8 @@ pnpm agent-config:check  # 正本と生成物の不一致を検出
 
 ## 5. ファイル構成について
 
+変更したい内容から編集先を探すときは、開発ガイドの[変更内容ごとの編集先](docs/agent/development.md#変更内容ごとの編集先)を参照してください。
+
 ```
 lineai_aoi_profiles/
 ├── AGENTS.md              # 開発・レビューの共通常時指示
@@ -166,6 +168,12 @@ lineai_aoi_profiles/
 ├── refresh_tmp.sh         # tmp/ ディレクトリのクリーンアップスクリプト
 ├── modes/                 # モード別設定（morning / noon / night / up_mountain / stay_mountain / off_mountain / scribe / talk / weekly）
 ├── assets/                # 画像素材・生成ガイドライン（画像／山行構図／SNS投稿画像／結星の投影画像）
+│   ├── image_guideline*.md      # 画像生成ガイドライン（本体・山行構図・記述例集）
+│   ├── scribe_image_guideline.md # 綴葉のレポート画像
+│   ├── weekly_image_guideline.md # 結星の投影画像
+│   ├── images/            # 生成時に添付する参考画像・設定資料
+│   ├── misc/              # ロゴなど、碧衣の手順からは参照しない素材
+│   └── archives/          # 旧版のガイドラインと素材（履歴の保管用。現行の手順からは参照しない）
 ├── src/                   # 各スキルの処理実装
 │   ├── checkin/           # チェックイン記録（checkin_logs）の取得と、位置情報へのテキスト・写真の紐づけ
 │   ├── cloudinary/        # Cloudinary 画像・音声アップロード
@@ -181,6 +189,7 @@ lineai_aoi_profiles/
 │   ├── openai/            # OpenAI GPT 画像生成
 │   ├── openweather/       # OpenWeatherMap 天気予報取得
 │   ├── todoist/           # Todoist タスク操作
+│   ├── twitter/           # Twitter（X）への投稿（綴葉の代筆投稿）
 │   ├── util/              # 汎用ユーティリティ（資格情報の読み込み・画像ダウンロード・秘密でない環境変数の読み取り等）
 │   └── yamap/             # YAMAP 計画書・活動記録の取得（埋め込み JSON のパース）
 ├── test/                  # ルート src/・scripts/ とシェルスクリプトに対する vitest のテスト（詳細は test/README.md）
@@ -198,6 +207,7 @@ lineai_aoi_profiles/
 ├── functions/             # Google Cloud Functions コード
 │   └── src/
 │       ├── index.ts             # Cloud Functions エントリポイント
+│       ├── firebase/            # notes の type のうち受信側で扱う値（説明の正本はルートの src/firebase/noteTypes.ts）
 │       ├── lib/                 # Cloud Functions 共通処理（署名検証・送信者の確認・受信画像の保存など）
 │       ├── receiveLineMessage/  # LINE Webhook 受信・Firestore 保存・受信画像の Cloudinary 保存・登山/下山/呼びかけトリガー
 │       └── receiveCheckinMessage/ # チェックイン用アカウント（地写）の Webhook 受信・checkin_logs への保存

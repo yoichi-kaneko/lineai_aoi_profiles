@@ -12,6 +12,7 @@ lineai_aoi_profiles/
 ├── aoi.md                    # 碧衣のメインプロファイル
 ├── deploy.sh                 # EC2 のチェックアウト更新と pnpm 依存関係のインストール
 ├── send_daily_line.sh        # 碧衣のモードを起動する runner
+├── prepare_interactive_run.sh # 対話起動の開始前処理（中断条件の確認とロック内での tmp/ の掃除）
 ├── refresh_tmp.sh            # 作業領域 tmp/ の掃除
 ├── assets/                   # 画像・綴葉のガイドと素材
 ├── modes/                    # 暁・望・小夜・登山・綴葉・響・結星のモード定義
@@ -83,6 +84,7 @@ lineai_aoi_profiles/
 - テストしたい判断ロジックは I/O から分離して export する。`main()` は直接実行時だけ呼び、import で外部処理を開始しない。
 - Firestore CLI は `src/firebase/client.ts` の `initFirestore()`、`withFirestoreTimeout()`、`finishFirestoreCli()`、`handleFirestoreCliError()` を使用する。Firestore を個別に構築せず、`initializeApp` / `getFirestore` も書かない。`initFirestore()` は firebase-admin の `getFirestore()` を経由せず、サービスアカウントの認証クライアントを `auth` として渡して Firestore を直接構築する（`getFirestore()` が渡す `credentials` オプションは google-auth-library 11 以降で非推奨警告を出すため）。
 - JSON 形式の資格情報は `src/util/credentials.ts` の `loadJsonCredential()` で読み、`readFileSync` でパスを直接読み込まない。Google OAuth の資格情報とトークンには `src/util/google_oauth.ts` の共通処理も使う。
+- Firestore の `date`（記録の対象となる JST の暦日）は `src/firebase/calendarDate.ts` で変換する。書き込みは `toStoredCalendarDate()`（JST の年月日を UTC 00:00 で表す。Webhook の `functions/src/lib/jstDate.ts` と同じ表現）、読み取りは `resolveJstCalendarDateRange()`（JST の1日分の範囲。過去に JST 00:00 で書かれた値も拾う）を使い、`new Date(year, month - 1, day)` のような実行環境のローカル時刻で組み立てない。`createdAt` などの実時刻は丸めない。
 
 ## パッケージ管理と検査
 
@@ -119,6 +121,7 @@ pnpm exec tsc --noEmit
 
 - 一時ファイル名を新たに増やす場合も、実行ごとに分けるのではなく**固定名のまま**にし、直列化に委ねてください。ディレクトリを分けても `refresh_tmp.sh` の掃除からは守られません。
 - `refresh_tmp.sh` はドット始まりのファイル（`.empty` / `.runner.lock`）を掃除の対象外とします。制御用のファイルをここへ足す場合もドット始まりにしてください。
+- 対話起動の Skill（`run_aoi_daily` / `run_aoi_scribe` / `run_aoi_weekly`）は `refresh_tmp.sh` を直接呼ばず、`prepare_interactive_run.sh` を通します。中断条件の確認を掃除より先に行い、掃除は `tmp/.runner.lock` を待たずに取れたときだけ、そのロックの内側で行います。ロックは開始前処理の終了とともに解放されるため、対話中の本体を他の実行と重ねない運用は README の「作業領域（tmp/）の直列化」に従います。
 
 複数行テキストを受け取る次の Skill は、シェル引数ではなく指定された `tmp/` 内のファイルを介して実行します。
 

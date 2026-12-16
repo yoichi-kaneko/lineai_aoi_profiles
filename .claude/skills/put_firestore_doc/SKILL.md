@@ -23,7 +23,7 @@ LINE 送信失敗時の退避では `line_undelivered` を指定します。手�
 
 | フィールド    | 型        | 内容                         |
 |-------------|-----------|------------------------------|
-| date        | Timestamp | 引数の日付（Date型）           |
+| date        | Timestamp | 引数の日付（JST の暦日）。その年月日の UTC 00:00 で保存する |
 | description | string    | `tmp/firestore_doc.txt` の内容 |
 | type        | string    | 任意指定（省略時は `from_aoi`）。許可値は `noteTypes.ts` |
 | createdAt   | Timestamp | 登録日時（秒まで）             |
@@ -72,7 +72,7 @@ pnpm exec tsx src/firebase/put_doc.ts "{date}" --description-file tmp/firestore_
 pnpm exec tsx src/firebase/put_doc.ts "{date}" "{type}" --description-file tmp/firestore_doc.txt
 ```
 
-- `{date}` は YYYY-MM-DD 形式で渡してください。
+- `{date}` は YYYY-MM-DD 形式で、記録の対象となる JST の暦日を渡してください（登録した時刻は `createdAt` に自動で入ります）。存在しない日付（`2026-02-30` など）は CLI がエラーにします。
 - 本文は引数で直接渡さず、`tmp/firestore_doc.txt` 経由で受け渡します。スクリプトがファイルを読み込み、**書いた内容（実際の改行を含む）をそのまま** `description` に保存します。
 - `tmp/firestore_doc.txt` を本文の位置引数として渡してはいけません。必ず `--description-file tmp/firestore_doc.txt` を指定してください。
 - `{type}` は省略可能です。既定値の詳細は [src/firebase/noteTypes.ts](../../../src/firebase/noteTypes.ts) の `NOTE_TYPE.FROM_AOI` を参照してください。`{type}` に空文字を渡すと CLI がエラーになるため、省略するか許可された値のみを渡してください。

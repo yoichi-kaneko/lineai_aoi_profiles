@@ -76,24 +76,24 @@ describe("parseTypeFilter", () => {
 });
 
 describe("resolveDateRange", () => {
-  it("dateFrom の 0:00:00.000 から dateTo の 23:59:59.999 までを返す", () => {
-    const { startDate, endDate } = resolveDateRange("2026-08-09", "2026-08-16");
+  it("dateFrom の JST 00:00 から dateTo の翌日 JST 00:00 の手前までを返す", () => {
+    const { startDate, endBefore } = resolveDateRange("2026-08-09", "2026-08-16");
 
-    expect(startDate).toEqual(new Date(2026, 7, 9, 0, 0, 0, 0));
-    expect(endDate).toEqual(new Date(2026, 7, 16, 23, 59, 59, 999));
+    expect(startDate.toISOString()).toBe("2026-08-08T15:00:00.000Z");
+    expect(endBefore.toISOString()).toBe("2026-08-16T15:00:00.000Z");
   });
 
   it("うるう年の2月29日を受け付ける", () => {
-    expect(resolveDateRange("2024-02-29", "2024-02-29").startDate).toEqual(
-      new Date(2024, 1, 29, 0, 0, 0, 0)
+    expect(resolveDateRange("2024-02-29", "2024-02-29").startDate.toISOString()).toBe(
+      "2024-02-28T15:00:00.000Z"
     );
   });
 
   it("同一日の範囲は受け付ける", () => {
-    const { startDate, endDate } = resolveDateRange("2026-08-16", "2026-08-16");
+    const { startDate, endBefore } = resolveDateRange("2026-08-16", "2026-08-16");
 
-    expect(startDate).toEqual(new Date(2026, 7, 16, 0, 0, 0, 0));
-    expect(endDate).toEqual(new Date(2026, 7, 16, 23, 59, 59, 999));
+    expect(startDate.toISOString()).toBe("2026-08-15T15:00:00.000Z");
+    expect(endBefore.toISOString()).toBe("2026-08-16T15:00:00.000Z");
   });
 
   it("dateFrom が dateTo より後の場合は ArgumentError を投げる", () => {

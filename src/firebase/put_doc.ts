@@ -7,6 +7,7 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
 import { Timestamp } from "firebase-admin/firestore";
 import { readFileSync } from "fs";
+import { CalendarDateError, toStoredCalendarDate } from "./calendarDate";
 import { NOTE_TYPE, isNoteType, type NoteType } from "./noteTypes";
 import {
   finishFirestoreCli,
@@ -16,6 +17,34 @@ import {
 } from "./client";
 
 const projectRoot = resolve(__dirname, "../../");
+
+/** `notes` や専用コレクション（`image_logs` 等）に追加するドキュメント */
+export interface StoredDoc {
+  /** 記録の対象となる JST の暦日（UTC 00:00 で表す） */
+  date: Timestamp;
+  description: string;
+  type: string;
+  /** 登録した時刻（午前0時に丸めない） */
+  createdAt: Timestamp;
+}
+
+/**
+ * 追加するドキュメントを組み立てる。
+ * 日付の形式が違う場合と、存在しない日付の場合は {@link CalendarDateError} を投げる。
+ */
+export function buildStoredDoc(
+  date: string,
+  description: string,
+  type: string,
+  now: Date
+): StoredDoc {
+  return {
+    date: Timestamp.fromDate(toStoredCalendarDate(date)),
+    description,
+    type,
+    createdAt: Timestamp.fromDate(now),
+  };
+}
 
 /**
  * `--key value` / `--key=value` 形式のオプションを抽出し、残りを位置引数として返す。
@@ -122,11 +151,6 @@ async function main() {
     process.exit(1);
   }
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    console.error("日付は YYYY-MM-DD 形式で指定してください");
-    process.exit(1);
-  }
-
   // type の決定と検証。
   // - notes: 従来どおり NOTE_TYPE で検証（省略時は FROM_AOI）。
   // - notes 以外（image_logs 等の専用コレクション）: NOTE_TYPE 検証はバイパスし、
@@ -151,17 +175,18 @@ async function main() {
     type = typeArg;
   }
 
+  let docData: StoredDoc;
+  try {
+    docData = buildStoredDoc(date, description, type, new Date());
+  } catch (error) {
+    if (error instanceof CalendarDateError) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
+
   const db = initFirestore();
-
-  const [year, month, day] = date.split("-").map(Number);
-  const dateValue = new Date(year, month - 1, day);
-
-  const docData = {
-    date: Timestamp.fromDate(dateValue),
-    description,
-    type,
-    createdAt: Timestamp.fromDate(new Date()),
-  };
 
   const docRef = await withFirestoreTimeout(
     db.collection(collection).add(docData),
@@ -174,4 +199,9 @@ async function main() {
   await finishFirestoreCli(db);
 }
 
-main().catch(handleFirestoreCliError);
+const isDirectRun =
+  !!process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]);
+
+if (isDirectRun) {
+  main().catch(handleFirestoreCliError);
+}

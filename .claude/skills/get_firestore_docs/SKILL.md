@@ -12,7 +12,7 @@ description: 指定した日付範囲（dateFrom〜dateTo、YYYY-MM-DD）に一�
 - **コレクション**: 既定は `notes`（`--collection <name>` で変更可能）
 - **認証**: 環境変数 `FIREBASE_CONFIG_PATH` で指定されたサービスアカウントJSONを使用（`FIREBASE_CONFIG_JSON` に中身を直接設定した場合はそちらを優先）
 - **引数**: `dateFrom`（YYYY-MM-DD）と `dateTo`（YYYY-MM-DD）の2つ。任意で `--collection <name>` / `--type <type[,type...]>`
-- **動作**: `dateFrom` の0:00:00 〜 `dateTo` の23:59:59.999 の範囲（`date` フィールド）に一致するドキュメントを取得する（`--type` 指定時は該当する `type` のみを出力する）
+- **動作**: `date` フィールドが、JST の暦日 `dateFrom` の 00:00 から `dateTo` の翌日 00:00 の手前までに入るドキュメントを取得する（`--type` 指定時は該当する `type` のみを出力する）。範囲は実行環境のタイムゾーンによらず JST で決まる
 
 ## ドキュメント構造
 
@@ -20,10 +20,12 @@ description: 指定した日付範囲（dateFrom〜dateTo、YYYY-MM-DD）に一�
 
 | フィールド    | 型        | 内容                         |
 |-------------|-----------|------------------------------|
-| date        | Timestamp | ドキュメントの日付             |
+| date        | Timestamp | 記録の対象となる JST の暦日（時刻ではない。下記） |
 | description | string    | 説明文                       |
 | type        | string    | 上記 `noteTypes.ts` の定義に従う |
 | createdAt   | Timestamp | 登録日時                      |
+
+`date` は登録した時刻ではなく、その記録が属する JST の暦日を表します（登録した時刻は `createdAt`）。新しい記録は JST の年月日を UTC 00:00 で表した値で保存されますが、過去の記録には JST 00:00 で表した値も混ざっています。どちらも同じ暦日の範囲として取得されます。出力の `date`（`_seconds`）を日付に直すときは JST（UTC+9）の時刻として読み、時刻の部分は捨ててください。JST で読めば、どちらの表現も同じ暦日になります。
 
 ## 事前準備
 

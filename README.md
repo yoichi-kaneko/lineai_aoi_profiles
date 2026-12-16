@@ -162,6 +162,7 @@ lineai_aoi_profiles/
 ├── .nvmrc                 # Node.js のバージョン正本（CI とクラウド環境のセットアップが参照）
 ├── deploy.sh              # EC2 のチェックアウト更新と pnpm 依存関係のインストール
 ├── send_daily_line.sh     # 碧衣の送信処理を実行するスクリプト
+├── prepare_interactive_run.sh # 対話起動（run_aoi_daily / run_aoi_scribe / run_aoi_weekly）の開始前処理
 ├── refresh_tmp.sh         # tmp/ ディレクトリのクリーンアップスクリプト
 ├── modes/                 # モード別設定（morning / noon / night / up_mountain / stay_mountain / off_mountain / scribe / talk / weekly）
 ├── assets/                # 画像素材・生成ガイドライン（画像／山行構図／SNS投稿画像／結星の投影画像）
@@ -261,6 +262,8 @@ lineai_aoi_profiles/
 `weekly`（結星）モードは、日曜の小夜の申し送りと「今日の一枚」までを振り返りに含めるため、**月曜 00:00〜04:59（JST）に限って**起動します。`send_daily_line.sh weekly`（ヘッドレス実行）と `run_aoi_weekly` スキル（対話モードでの手動起動）のどちらも、この時間帯の外では碧衣を起動せずに中断し（判定は `src/firebase/check_weekly_window.ts`）、同じ日付の `run_logs` がある場合も実行済みとしてスキップします。曜日を月曜に限るため、`run_logs` の確認は同じ日付だけで週1回に収まります。`run_aoi_daily` の時間帯判定には含めません。
 
 対話モードでの起動には `run_aoi_daily` スキルを使用します。スキルは現在の日本標準時（JST）からモードを自動判定し、`aoi.md` の該当フローを現在のセッション内で実行します。綴葉（`scribe`）モードは時間帯自動判定の対象外のため、専用の `run_aoi_scribe` スキル（モードは `scribe` 固定）で手動起動します。結星（`weekly`）モードも同様に、専用の `run_aoi_weekly` スキル（モードは `weekly` 固定）で手動起動します。
+
+3つの対話起動は、いずれも「対象・中断条件 → 作業領域の準備 → 本体 → 完了記録」の順に進みます。最初の2段は開始前処理 `prepare_interactive_run.sh <daily|scribe|weekly>` がまとめて行い、日次は時間帯からのモード判定、結星は実行時間帯と `run_logs` の確認を済ませてから、`tmp/` を掃除します（綴葉は中断条件を持たず、作業領域の準備だけを行います）。掃除より前の段で中断した場合は `tmp/` に触れません。掃除そのものに失敗した場合を含め、中断したときは本体と完了記録に進みません。
 
 ## 7. 連携しているサービスについて
 
@@ -380,6 +383,7 @@ lineai_aoi_profiles/
 | サービスURL | https://firebase.google.com/docs/firestore?hl=ja |
 | スキル | `get_firestore_docs` / `put_firestore_doc` / `review_image_feedback`（画像フィードバックの定期レビュー） |
 | `type` 定義 | `notes` コレクションの `type` は `src/firebase/noteTypes.ts` の `NOTE_TYPE` を正とする（日跨ぎ引き継ぎは `night_handover`）。専用コレクション（`image_logs` 等）の `type` はコレクション内識別用の別系統 |
+| `date` の表現 | 各コレクションの `date` は、記録の対象となる JST の暦日を表す（登録した時刻は `createdAt`）。Webhook と CLI（`put_firestore_doc` / `src/firebase/put_log.ts`）は、JST の年月日を UTC 00:00 で表した値を書き込む。読み取り（`get_firestore_docs` / `src/firebase/has_log.ts`）は JST の1日分の範囲で照合するため、CLI が実行環境のローカル午前0時で書いた過去の値（東京の環境なら JST 00:00）も同じ暦日として拾う。変換は `src/firebase/calendarDate.ts` に集約し、実行環境のタイムゾーンに依存しない |
 | 取得仕様 | `get_firestore_docs` は `dateFrom` / `dateTo` による日付範囲指定で取得する。`--collection` オプションで `notes` 以外の専用コレクションも読み書きできる（デフォルトは `notes`で後方互換。`notes` 以外は `NOTE_TYPE` 検証をバイパス） |
 | 絞り込み | `get_firestore_docs` の `--type "line_text,line_image"`（繰り返し指定も可）で `type` を絞り込める。数日以上の範囲を取得すると長文の引き継ぎ記録でレスポンスが大きくなるため、使う `type` が決まっている処理では絞って取得する。 |
 | Cloud Functions | `functions/src/receiveLineMessage/`（LINE Webhook 受信 → Firestore 保存 → 画像は Cloudinary へ非公開で保存 → 必要に応じて EC2 コマンド実行）、`functions/src/receiveCheckinMessage/`（チェックイン用アカウントの Webhook 受信 → `checkin_logs` へ保存 → 画像は Cloudinary へ非公開で保存） |
@@ -488,6 +492,8 @@ Firestore に保存済みの `song_logs` / `song_feedback` / `song_feedback_revi
 - `flock` が使えない環境では警告を出して直列化なしで続行します（従来と同じ挙動）。
 - これは**作業領域の直列化であって、二重実行の防止ではありません**。待っている実行は順番が来れば実行されます。上記の設計方針（厳密な重複実行防止機構は導入しない）は変わらず、二重送信の抑止は `run_logs` のベストエフォートに委ねます。
 - `refresh_tmp.sh` はドット始まりのファイル（`.empty` / `.runner.lock`）を掃除の対象外とします。ロックファイルを消すと直列化が壊れるためです。
+- 対話起動（`run_aoi_daily` / `run_aoi_scribe` / `run_aoi_weekly`）の開始前処理 `prepare_interactive_run.sh` も同じ `tmp/.runner.lock` を使い、待たずにロックを取れたときだけ、そのロックの内側で `refresh_tmp.sh` を走らせます。他の実行が使用中なら掃除せずに中断します。`flock` が使えない環境では、`send_daily_line.sh` と同じく警告を出して直列化なしで続行します。
+- 対話起動のロックは開始前処理の終了とともに解放され、対話セッションの間は保持しません（シェルの呼び出しをまたいでロックを持ち越せないため）。対話中の本体はロックの外で動くため、同じチェックアウトで `send_daily_line.sh` が動くと使用中の `tmp/` が掃除されえます。対話起動は `send_daily_line.sh` が動かないチェックアウト（ローカルなど）で行うか、同じチェックアウトなら定期実行や響の呼びかけと重ならない時間帯に行ってください。
 
 ### 二重実行防止（run_logs チェック）
 
@@ -498,7 +504,7 @@ Firestore に保存済みの `song_logs` / `song_feedback` / `song_feedback_revi
 - 綴葉（`scribe`）など手動起動モードと、呼びかけの都度実行される響（`talk`）は、この実行前チェックの対象外です。響は同じ日に何度でも実行されることが仕様であり、同一日付の再実行によるスキップはしません。綴葉の二重投稿・二重送信の回避は運用者の判断に委ねます
 - `run_logs` への書き込みは処理完了後の記録であり、排他制御や原子的予約の代替ではありません
 
-`run_aoi_daily` / `run_aoi_scribe` スキルを対話モードから実行した場合も、モード処理完了後に `run_logs` へログを書き込みます（ただし実行前チェックはスキップします）。`run_aoi_weekly` スキルは例外で、実行前にも同じ日付の `run_logs` を確認し、実行済みであれば中断します（確認に失敗した場合も中断します）。
+`run_aoi_daily` / `run_aoi_scribe` スキルを対話モードから実行した場合も、モード処理完了後に `run_logs` へログを書き込みます（ただし実行前チェックはスキップし、再実行するかは運用者が判断します）。`run_aoi_weekly` スキルは例外で、開始前処理（`prepare_interactive_run.sh weekly`）で同じ日付の `run_logs` を確認し、実行済みであれば中断します（確認に失敗した場合も中断します）。
 
 ### タイムアウト・リトライ
 

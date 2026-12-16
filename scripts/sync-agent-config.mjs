@@ -86,6 +86,38 @@ function renderGeneratedFile(sourcePath, content) {
   return `${normalized.slice(0, insertAt)}${generatedNotice}\n${normalized.slice(insertAt)}`;
 }
 
+/**
+ * `.agents/skills/` にあって `skillNames` に登録されていない Skill の名前を返す。
+ * 同期・検査は登録名だけを辿るため、登録し忘れた正本は生成も差分検査もされないまま残る。
+ * ドット始まりの項目とファイルは Skill ではないため数えない。
+ */
+function findUnregisteredSkillNames() {
+  const sourceRoot = assertSafePath(
+    resolve(projectRoot, ".agents", "skills"),
+    "共有 Skill の正本の置き場",
+  );
+  if (!existsSync(sourceRoot)) return [];
+
+  return readdirSync(sourceRoot, { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith("."))
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+    .map((entry) => entry.name)
+    .filter((name) => !skillNames.includes(name))
+    .sort();
+}
+
+const unregisteredSkillNames = findUnregisteredSkillNames();
+if (unregisteredSkillNames.length > 0) {
+  console.error("skillNames に登録されていない共有 Skill の正本があります:");
+  for (const name of unregisteredSkillNames) {
+    console.error(`- .agents/skills/${name}`);
+  }
+  console.error(
+    "共有する Skill なら scripts/sync-agent-config.mjs の skillNames に加え、そうでなければ .agents/skills/ から外してください。",
+  );
+  process.exit(1);
+}
+
 const differences = [];
 
 for (const skillName of skillNames) {

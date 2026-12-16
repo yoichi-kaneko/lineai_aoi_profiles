@@ -32,7 +32,7 @@ test/
 │   └── yamap/
 │       └── activity/   # 活動記録ページの __NEXT_DATA__ を縮小したJSON
 ├── firebase/
-│   ├── noteTypes.test.ts      # NOTE_TYPE の許可値
+│   ├── noteTypes.test.ts      # NOTE_TYPE の許可値・Webhook（functions）が書き込む値との一致
 │   ├── runLogModes.test.ts    # JST 時間帯境界（日次モードの判定・結星の実行時間帯）
 │   ├── calendarDate.test.ts   # date（JST の暦日）の書き込み表現と読み取り範囲。東京・UTC の環境の組み合わせと旧表現の混在
 │   ├── has_log.test.ts        # run_logs の確認の引数解釈・mode の照合。記録と確認の環境が異なる場合

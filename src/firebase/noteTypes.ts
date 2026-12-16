@@ -1,6 +1,7 @@
 /**
  * Firestore の `notes` コレクションにおける `type` フィールドの取りうる値。
  * スキル・モード文書での説明は本ファイルの JSDoc を正とする。
+ * Webhook 側の `functions/src/firebase/noteTypes.ts` は、受信側で扱う値だけを持つ（別にデプロイするため共有しない）。
  */
 export const NOTE_TYPE = {
   /**

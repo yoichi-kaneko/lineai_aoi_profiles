@@ -12,6 +12,7 @@ lineai_aoi_profiles/
 ├── aoi.md                    # 碧衣のメインプロファイル
 ├── deploy.sh                 # EC2 のチェックアウト更新と pnpm 依存関係のインストール
 ├── send_daily_line.sh        # 碧衣のモードを起動する runner
+├── prepare_interactive_run.sh # 対話起動の開始前処理（中断条件の確認とロック内での tmp/ の掃除）
 ├── refresh_tmp.sh            # 作業領域 tmp/ の掃除
 ├── assets/                   # 画像・綴葉のガイドと素材
 ├── modes/                    # 暁・望・小夜・登山・綴葉・響・結星のモード定義
@@ -120,6 +121,7 @@ pnpm exec tsc --noEmit
 
 - 一時ファイル名を新たに増やす場合も、実行ごとに分けるのではなく**固定名のまま**にし、直列化に委ねてください。ディレクトリを分けても `refresh_tmp.sh` の掃除からは守られません。
 - `refresh_tmp.sh` はドット始まりのファイル（`.empty` / `.runner.lock`）を掃除の対象外とします。制御用のファイルをここへ足す場合もドット始まりにしてください。
+- 対話起動の Skill（`run_aoi_daily` / `run_aoi_scribe` / `run_aoi_weekly`）は `refresh_tmp.sh` を直接呼ばず、`prepare_interactive_run.sh` を通します。中断条件の確認を掃除より先に行い、掃除は `tmp/.runner.lock` を待たずに取れたときだけ、そのロックの内側で行います。ロックは開始前処理の終了とともに解放されるため、対話中の本体を他の実行と重ねない運用は README の「作業領域（tmp/）の直列化」に従います。
 
 複数行テキストを受け取る次の Skill は、シェル引数ではなく指定された `tmp/` 内のファイルを介して実行します。
 

@@ -56,6 +56,7 @@ test/
 │   └── regenerate_functions_lock.test.ts # minimumReleaseAge の読み取り・npm の min-release-age（日）への換算・子プロセスの環境変数
 ├── shell/
 │   ├── deploy.test.ts         # 一時 Git リポジトリでの更新・依存インストール・失敗時の停止
+│   ├── prepare_interactive_run.test.ts # 対話起動の開始前処理（判定・run_logs 確認・ロック使用中での中断と、掃除の順序・回数）
 │   └── send_daily_line.test.ts # runner の起動情報の受け渡し（響の対象ID・投稿日の検証、従来モードの互換性、結星の実行時間帯と run_logs による実行済みスキップ）と作業領域 tmp/ の扱い
 ├── todoist/
 │   ├── put_task.test.ts       # タスク作成の引数解釈・description ファイルのパス検証
@@ -133,6 +134,7 @@ CLI スクリプトをテスト対象にする場合は、`main()` の実行を
 - `src/codex/review.ts`
 - `scripts/regenerate-functions-lock.mjs`（換算ロジックのみ。npm の起動とロックの書き戻しは手動で確認する）
 - `send_daily_line.sh` / `refresh_tmp.sh`（`test/shell/send_daily_line.test.ts`）
+- `prepare_interactive_run.sh`（`test/shell/prepare_interactive_run.test.ts`）
 - `deploy.sh`（`test/shell/deploy.test.ts`）
 - `src/**/*.ts` の `dotenv.config()` 呼び出し（`test/env/dotenv_quiet.test.ts`）
 

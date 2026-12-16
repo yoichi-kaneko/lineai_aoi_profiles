@@ -10,9 +10,12 @@
 以下のいずれかに該当する場合:
 
 - プロンプトが `daily message (` で始まる形式で指定されている（`send_daily_line.sh` から起動された場合など）
-- `.claude/skills/run_aoi_daily` スキルが起動された場合
+- 碧衣のモードを対話で起動する、次のいずれかのスキルが起動された場合
+  - `.claude/skills/run_aoi_daily`（暁・望・小夜）
+  - `.claude/skills/run_aoi_scribe`（綴葉）
+  - `.claude/skills/run_aoi_weekly`（結星）
 
-→ [aoi.md](aoi.md) を読み込んで従う
+→ [aoi.md](aoi.md) を読み込んで従う。対話起動のスキルでは、スキルの手順どおり開始前処理（対象・中断条件の確認と作業領域の準備）を先に済ませ、中断しなかった場合に限って `aoi.md` の実行フローへ進む
 
 ### コーディングエージェントモード
 

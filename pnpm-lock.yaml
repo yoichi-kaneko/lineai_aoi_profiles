@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@google/genai':
-        specifier: 3.9.0
-        version: 3.9.0
+        specifier: 3.12.0
+        version: 3.12.0
       '@googlemaps/google-maps-services-js':
         specifier: 3.4.2
         version: 3.4.2(debug@4.4.3)
@@ -590,8 +590,8 @@ packages:
     resolution: {integrity: sha512-M3kA6UA2Tjp5aznCrgKcm9CzOjiQyRMnquqalqXAeS5wvkqqZxN8wpNjjHafOSYs6lQ82U7f2i8we4eTfIrpkA==}
     engines: {node: '>=22'}
 
-  '@google/genai@3.9.0':
-    resolution: {integrity: sha512-IJmV+iCOjuV41C96fj/liWrCoFNH0rb894MP05fHitAfTBOrGGlt3hNSW1wQiTDHwmBDN+XyQzd66eGzFtub2A==}
+  '@google/genai@3.12.0':
+    resolution: {integrity: sha512-q3R6b2ROsL2NBT+JJkYwGdLPgrdozU9JX7qZXBfjwKWX6M6+zLI7P37etxrbR9EIHOo9UR0+kVyrIrPUq/virg==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@modelcontextprotocol/sdk': ^1.25.2
@@ -2871,7 +2871,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@google/genai@3.9.0':
+  '@google/genai@3.12.0':
     dependencies:
       google-auth-library: 10.9.1
       p-retry: 4.6.2

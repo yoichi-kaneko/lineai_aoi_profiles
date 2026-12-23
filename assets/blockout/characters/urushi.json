@@ -1,0 +1,14 @@
+{
+  "label": "漆",
+  "legend": "深紅の人形が漆です。黒い突起が顔の向きを表します。",
+  "kind": "humanoid",
+  "height": 1.6,
+  "body": { "headRadius": 0.12, "torsoRadius": 0.115, "shoulderWidth": 0.3 },
+  "hair": { "type": "none" },
+  "colors": { "body": "#b0203f", "hand": "#f2c9a5", "shoe": "#2b2326", "nose": "#222222" },
+  "poses": {
+    "stand": { "label": "立つ", "type": "stand" },
+    "sit_chair": { "label": "椅子に座る", "type": "chair", "seat": 0.45 },
+    "sit_floor": { "label": "床に座る", "type": "floor" }
+  }
+}

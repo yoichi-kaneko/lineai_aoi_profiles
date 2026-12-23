@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>下描きビューア</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>下描きビューア</h1>
+      <nav aria-label="表示の切り替え">
+        <button type="button" data-tab="room">部屋</button>
+        <button type="button" data-tab="characters">キャラクター</button>
+      </nav>
+    </header>
+    <p id="error" role="alert" hidden></p>
+    <main>
+      <section id="panel-room" aria-label="部屋" hidden>
+        <canvas id="room-view" tabindex="0" aria-label="部屋の3D表示"></canvas>
+        <aside>
+          <h2>部屋</h2>
+          <div id="room-list" class="buttons"></div>
+          <h2>カメラ</h2>
+          <div id="camera-list" class="buttons"></div>
+          <label for="fov">画角 <output id="fov-value" for="fov"></output></label>
+          <input id="fov" type="range" min="15" max="100" step="1" />
+          <h2>今のカメラ設定</h2>
+          <pre id="camera-json"></pre>
+          <button type="button" id="copy-camera">コピー</button>
+          <span id="copy-status" role="status"></span>
+          <h2>操作</h2>
+          <dl>
+            <dt>ドラッグ</dt>
+            <dd>注視点を中心に回る</dd>
+            <dt>ホイール</dt>
+            <dd>近づく・離れる</dd>
+            <dt>十字キー</dt>
+            <dd>前後左右へ移動</dd>
+            <dt>Shift + ↑↓</dt>
+            <dd>上下へ移動</dd>
+          </dl>
+        </aside>
+      </section>
+      <section id="panel-characters" aria-label="キャラクター" hidden></section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

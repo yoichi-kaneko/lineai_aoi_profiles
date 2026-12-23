@@ -15,10 +15,11 @@
 | `modes/` | 各モード固有の手順の順序と例外 |
 | `.claude/rules/` | 碧衣が常時適用する約束（キャラクター、利用者、メッセージ作法、制約） |
 | `.claude/docs/` | 碧衣が必要なときだけ読む判断手順とスキーマ |
-| `assets/` | 画像の生成ガイドラインと素材。`assets/archives/` は旧版の保管用で、現行の手順からは参照しない |
+| `assets/` | 画像の生成ガイドラインと素材、下描き用の3Dデータ（`assets/blockout/`）。`assets/archives/` は旧版の保管用で、現行の手順からは参照しない |
 | `.agents/skills/` | Claude Code と Codex が共有する開発 Skill の正本 |
 | `.claude/skills/` | 共有開発 Skill の生成物（直接編集しない）と、碧衣の実行用 Skill の定義 |
 | `src/`、`test/` | ローカルで動く CLI と判断処理、そのテスト。`test/` は `src/` のモジュール単位に合わせる |
+| `viewer/` | 下描き用の3Dデータをブラウザで確認する画面。データの検証と描画は `src/blockout/` を使い、ここには画面の操作だけを置く。テストは `test/viewer/` に置く |
 | `functions/` | ルートとは別にデプロイする LINE Webhook（Cloud Functions）。テストは `functions/test/` に置く |
 | `scripts/` | 開発・検査用の処理（共有 Skill の同期、`functions/package-lock.json` の検査と再生成）。テストは `test/scripts/` に置く |
 | `.claude/hooks/`、`.codex/`、`.github/workflows/` | クラウドセッションの環境準備と CI |
@@ -60,6 +61,9 @@
 | 綴葉のレポート画像 | `assets/scribe_image_guideline.md` |
 | 結星の投影画像 | `assets/weekly_image_guideline.md` |
 | 生成時に添付する参考画像と設定資料 | `assets/images/` |
+| 下描き用の部屋と人形のデータ | `assets/blockout/`（書き方は同ディレクトリの `README.md`） |
+| 下描きの部品・描画・PNG 出力 | `src/blockout/`、`test/blockout/` |
+| 下描き用データの確認画面 | `viewer/`、`test/viewer/` |
 | 画像プロンプトの外部レビュー（codex）の依頼文 | `.claude/docs/codex_review.md` |
 | 画像生成ログとフィードバックのスキーマ | `.claude/docs/image_log_schema.md`、`.claude/docs/image_feedback_schema.md` |
 | ガイドラインの定期見直し | `.claude/skills/review_image_feedback/SKILL.md` |
@@ -99,8 +103,10 @@ pnpm test
 pnpm test:watch
 pnpm test:functions
 pnpm test:all
-pnpm exec tsc --noEmit
+pnpm typecheck
 ```
+
+`pnpm typecheck` は、ルートと `viewer/` を別々の設定で検査します。`viewer/` の設定は Node.js の型を含まないため、`viewer/` から読む `src/blockout/` の処理に Node.js の機能が混ざると失敗します（PNG 出力の `render_blockout.ts` だけは、`viewer/` から読まないため例外です）。
 
 `pnpm test:all` は共有 Skill の同期検査、`functions/package-lock.json` の健全性検査、ルートのテスト、`functions` のテストを実行します。テストは外部 API に接続しない純関数を中心とし、取得失敗の実例を修正するときは再現用フィクスチャを先に追加します。詳細は [test/README.md](../../test/README.md) を参照してください。
 

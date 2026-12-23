@@ -7,10 +7,11 @@
 LINE AI アシスタント「碧衣（あおい）」のプロファイル、実行 Skill、外部 API クライアント、LINE Webhook を管理するリポジトリです。
 
 - `aoi.md`、`modes/`、`.claude/rules/`: 碧衣の全体の入口、日次・登山・SNS代筆・対話・週次（結星）の各モードの手順、常時適用する約束
-- `.claude/docs/`、`assets/`: 碧衣が必要なときだけ読む判断手順・スキーマと、画像の生成ガイドライン・素材（`assets/archives/` は履歴の保管用で、現行の参照先にしない）
+- `.claude/docs/`、`assets/`: 碧衣が必要なときだけ読む判断手順・スキーマと、画像の生成ガイドライン・素材・下描き用の3Dデータ（`assets/archives/` は履歴の保管用で、現行の参照先にしない）
 - `.agents/skills/`: Claude Code と Codex が共有する開発 Skill の正本（`dev_ship_change` / `dev_apply_pr_review` / `dev_apply_todoist_request` / `dev_handle_renovate_pr` / `dev_bundle_renovate_prs`）
 - `.claude/skills/`: Claude Code が利用する Skill。共有開発 Skillは自動生成、日次実行 Skill はここで直接管理
 - `src/`: 外部 API クライアントなどの TypeScript 実装
+- `viewer/`: 下描き用の3Dデータ（`assets/blockout/`）をブラウザで確認する画面。描画には `src/blockout/` を使う
 - `scripts/`: 共有 Skill の同期や `functions/package-lock.json` の検査など、開発・検査用の処理
 - `deploy.sh`: EC2 のチェックアウト更新と pnpm 依存関係のインストール
 - `send_daily_line.sh` / `refresh_tmp.sh`: 碧衣のモードを起動する runner と、作業領域 `tmp/` の掃除
@@ -29,7 +30,8 @@ pnpm install --frozen-lockfile   依存関係をロックファイルどおり�
 pnpm test                        ルートのテスト
 pnpm test:functions              Cloud Functions のテスト
 pnpm test:all                    Agent 設定と functions ロックの検査を含む全テスト
-pnpm exec tsc --noEmit           ルート TypeScript の静的検査
+pnpm typecheck                   ルートと viewer/ の TypeScript の静的検査
+pnpm viewer                      下描き用の3Dデータの確認画面を起動
 pnpm agent-config:sync           共有 Skill を Claude Code 向けに同期
 pnpm agent-config:check          共有 Skill と生成物の差分検査
 pnpm check:functions-lock        functions/package-lock.json と package.json の一致検査

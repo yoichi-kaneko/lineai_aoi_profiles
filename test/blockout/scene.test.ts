@@ -73,6 +73,48 @@ describe("人形", () => {
     expect(Math.min(...values(rightHand, 0))).toBeCloseTo(-Math.max(...values(leftHand, 0)));
   });
 
+  describe("首の向き", () => {
+    /** 鼻とくちばしの色 */
+    const FACE = "34,34,34";
+    /** 碧衣のポニーテールの色 */
+    const HAIR = "79,182,201";
+    const ofColor = (triangles: Triangle[], ...colors: string[]) =>
+      triangles.filter(({ color }) => colors.includes(color.join()));
+    const notOfColor = (triangles: Triangle[], ...colors: string[]) =>
+      triangles.filter(({ color }) => !colors.includes(color.join()));
+
+    it.each([
+      ["aoi", "stand"],
+      ["aoi", "sit_chair"],
+      ["aoi", "sit_floor"],
+      ["ruri", "perch"],
+      ["ruri", "fly"],
+    ])("%s の %s: 省くと、体と同じ向きを指定したときと同じ形になる", (character, pose) => {
+      expect(place(character, pose, { yaw: 25, headYaw: 0 })).toEqual(
+        place(character, pose, { yaw: 25 }),
+      );
+    });
+
+    it("正の値で人形自身の左、負の値で右を向く", () => {
+      // yaw が 0 の人形は手前を向くため、人形自身の左は +x になる
+      for (const [character, pose] of [["aoi", "stand"], ["ruri", "perch"]]) {
+        const left = ofColor(place(character, pose, { headYaw: 90 }), FACE);
+        const right = ofColor(place(character, pose, { headYaw: -90 }), FACE);
+        expect(left.length, character).toBeGreaterThan(0);
+        expect(Math.min(...values(left, 0)), character).toBeGreaterThan(0);
+        expect(Math.max(...values(right, 0)), character).toBeLessThan(0);
+      }
+    });
+
+    it("髪は顔の反対側へ回り、体と手足は動かない", () => {
+      const front = place("aoi", "stand");
+      const turned = place("aoi", "stand", { headYaw: 90 });
+      expect(ofColor(turned, HAIR).length).toBeGreaterThan(0);
+      expect(Math.max(...values(ofColor(turned, HAIR), 0))).toBeLessThan(0);
+      expect(notOfColor(turned, FACE, HAIR)).toEqual(notOfColor(front, FACE, HAIR));
+    });
+  });
+
   it("人形やポーズの名前の誤りと、合わない指定を拒否する", () => {
     expect(() => place("nobody", "stand")).toThrow(/人形のデータがありません: nobody/);
     expect(() => place("aoi", "fly")).toThrow(/aoi の人形: ポーズがありません: fly/);
@@ -148,6 +190,22 @@ describe("buildScene", () => {
       { character: "ruri", angle: 90 },
       { character: "aoi", angle: 0 },
     ]);
+  });
+
+  it("カメラ方向は体の向きで求め、首の向きに左右されない", () => {
+    const angleWith = (extra: object) =>
+      buildScene(
+        parseScene({
+          room: "aoi_room",
+          camera: { pos: [0, 1.5, -1], look: [0, 1, -3], fov: 45 },
+          items: [
+            { type: "character", character: "aoi", pose: "stand", at: [0, 0, -3], yaw: 180, ...extra },
+          ],
+        }),
+        library,
+      ).cameraAngles;
+    expect(angleWith({ headYaw: 120 })).toEqual([{ character: "aoi", angle: 180 }]);
+    expect(angleWith({ headYaw: 120 })).toEqual(angleWith({}));
   });
 
   it("部屋やカメラの名前の誤りは、使える名前を添えて知らせる", () => {

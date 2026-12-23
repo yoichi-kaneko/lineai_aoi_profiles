@@ -5,7 +5,7 @@ import { type Vec3, add, directionOf, dot, length, normalize, scale, sub } from 
 /** 手足の長さの比率を決めたときの身長（m）。これを基準に、人形の身長へ拡大・縮小する */
 const REFERENCE_HEIGHT = 1.645;
 
-type Placement = Pick<CharacterItem, "at" | "yaw" | "hands" | "seat" | "foot">;
+type Placement = Pick<CharacterItem, "at" | "yaw" | "headYaw" | "hands" | "seat" | "foot">;
 
 const up = (y: number): Vec3 => [0, y, 0];
 
@@ -13,11 +13,12 @@ export function buildHumanoid(
   mesh: MeshBuilder,
   character: Humanoid,
   pose: HumanoidPose,
-  { at, yaw, hands, seat, foot = 0 }: Placement,
+  { at, yaw, headYaw = 0, hands, seat, foot = 0 }: Placement,
 ): void {
   const { body, colors, hair } = character;
   const s = character.height / REFERENCE_HEIGHT;
   const forward = directionOf(yaw);
+  const facing = directionOf(yaw + headYaw);
   /** 人形自身の右手側 */
   const right: Vec3 = [-forward[2], 0, forward[0]];
 
@@ -36,16 +37,16 @@ export function buildHumanoid(
   mesh.tube(neck, head, 0.045 * s, 0.045 * s, colors.body, { caps: false });
   // 鼻。顔の向きを表す
   mesh.tube(
-    add(head, scale(forward, body.headRadius * 0.8)),
-    add(head, scale(forward, body.headRadius * 1.36)),
+    add(head, scale(facing, body.headRadius * 0.8)),
+    add(head, scale(facing, body.headRadius * 1.36)),
     0.035 * s,
     0.005 * s,
     colors.nose,
   );
   if (hair.type === "ponytail") {
     mesh.limb(
-      add(head, add(scale(forward, -body.headRadius * 1.04), up(0.06 * s))),
-      add(head, add(scale(forward, -body.headRadius * 1.92), up(-0.4 * s))),
+      add(head, add(scale(facing, -body.headRadius * 1.04), up(0.06 * s))),
+      add(head, add(scale(facing, -body.headRadius * 1.92), up(-0.4 * s))),
       0.045 * s,
       hair.color,
     );
@@ -99,9 +100,10 @@ export function buildBird(
   mesh: MeshBuilder,
   { height: h, colors }: Bird,
   pose: BirdPose,
-  { at, yaw }: Placement,
+  { at, yaw, headYaw = 0 }: Placement,
 ): void {
   const forward = directionOf(yaw);
+  const facing = directionOf(yaw + headYaw);
   const right: Vec3 = [-forward[2], 0, forward[0]];
   const from = (base: Vec3, ahead: number, rise: number, aside = 0): Vec3 =>
     add(base, add(add(scale(forward, ahead * h), up(rise * h)), scale(right, aside * h)));
@@ -111,7 +113,13 @@ export function buildBird(
   mesh.ball(body, 0.32 * h, colors.body);
   mesh.ball(head, 0.22 * h, colors.body);
   // くちばし。顔の向きを表す
-  mesh.tube(from(head, 0.18, 0), from(head, 0.42, -0.04), 0.07 * h, 0.01 * h, colors.beak);
+  mesh.tube(
+    add(head, scale(facing, 0.18 * h)),
+    add(head, add(scale(facing, 0.42 * h), up(-0.04 * h))),
+    0.07 * h,
+    0.01 * h,
+    colors.beak,
+  );
   mesh.tube(from(body, -0.2, 0), from(body, -0.95, -0.12), 0.1 * h, 0.17 * h, colors.tail);
   for (const side of [1, -1]) {
     const shoulder = from(body, 0.08, 0.14, side * 0.24);

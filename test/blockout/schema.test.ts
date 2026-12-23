@@ -113,6 +113,18 @@ describe("parseScene", () => {
     expect(parsed).toEqual({ ...item, yaw: 0, hands: [[0, 1, 0], null] });
   });
 
+  it("首の向きは省略でき、左右120度までに限る", () => {
+    const item = { type: "character", character: "aoi", pose: "stand", at: [0, 0, 0], yaw: 180 };
+    const parse = (extra: object) =>
+      parseScene({ room: "r", camera, items: [{ ...item, ...extra }] }).items[0];
+    expect(parse({})).not.toHaveProperty("headYaw");
+    expect(parse({ headYaw: 120 })).toEqual({ ...item, headYaw: 120 });
+    expect(parse({ headYaw: -120 })).toEqual({ ...item, headYaw: -120 });
+    expect(() => parse({ headYaw: 121 })).toThrow(/items\[0\]\.headYaw: -120〜120/);
+    expect(() => parse({ headYaw: -121 })).toThrow(/items\[0\]\.headYaw: -120〜120/);
+    expect(() => parse({ headYaw: "left" })).toThrow(/items\[0\]\.headYaw: 数値/);
+  });
+
   it("部屋の名前に、ファイルのパスを書けない", () => {
     expect(() => parseScene({ room: "../secrets", camera })).toThrow(/scene\.room/);
   });

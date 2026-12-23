@@ -54,6 +54,7 @@ export interface CameraAngle {
 /**
  * 人形の体の正面から見て、カメラが水平方向に何度の位置にあるか（0〜180の整数）。
  * 0 が正面、90 が真横、180 が真後ろで、左右は区別しない。
+ * 首の向き（`headYaw`）は反映しない。
  * カメラが人形の真上か真下にあるときは、方向が決まらないため null を返す。
  */
 export function cameraAngleOf(

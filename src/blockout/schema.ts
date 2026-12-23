@@ -76,6 +76,8 @@ export interface CharacterItem extends ItemBase {
   character: string;
   pose: string;
   yaw: number;
+  /** 体の正面から見た顔の向き（度）。正の値で人形自身の左、負の値で右を向く。省略時は体と同じ向き */
+  headYaw?: number;
   /** [右手, 左手] の位置。null の手は、ポーズの既定の位置に置く */
   hands?: [Vec3 | null, Vec3 | null];
   /** 座面の高さ。省略時はポーズの値 */
@@ -156,6 +158,8 @@ const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 /** 寸法の上限（m）。桁の打ち間違いで描画が終わらなくなるのを防ぐ */
 const MAX_LENGTH = 100;
 const MAX_DIVISIONS = 50;
+/** 顔を体の正面から回せる上限（度）。首だけでなく、上体のひねりも合わせた振り返りまでを表せる */
+const MAX_HEAD_YAW = 120;
 
 type Fields = Record<string, unknown>;
 
@@ -378,7 +382,7 @@ const ITEM_READERS: {
     }),
   },
   character: {
-    keys: ["character", "pose", "yaw", "hands", "seat", "foot"],
+    keys: ["character", "pose", "yaw", "headYaw", "hands", "seat", "foot"],
     read: (f, path) => {
       const readHand = (hand: unknown, at: string) => (hand === null ? null : readPoint(hand, at));
       const hands = f.hands === undefined ? undefined : readTuple(f.hands, `${path}.hands`, 2);
@@ -386,6 +390,9 @@ const ITEM_READERS: {
         character: readId(f.character, `${path}.character`),
         pose: readId(f.pose, `${path}.pose`),
         yaw: readYaw(f.yaw, `${path}.yaw`),
+        ...(f.headYaw !== undefined && {
+          headYaw: readNumber(f.headYaw, `${path}.headYaw`, -MAX_HEAD_YAW, MAX_HEAD_YAW),
+        }),
         ...(hands && {
           hands: [readHand(hands[0], `${path}.hands[0]`), readHand(hands[1], `${path}.hands[1]`)],
         }),

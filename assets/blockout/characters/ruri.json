@@ -1,0 +1,11 @@
+{
+  "label": "ルリ",
+  "legend": "青い鳥の形がルリです。黒い突起がくちばしで、顔の向きを表します。",
+  "kind": "bird",
+  "height": 0.15,
+  "colors": { "body": "#4aa3e0", "wing": "#2f7fbd", "tail": "#8fd3f5", "beak": "#222222" },
+  "poses": {
+    "perch": { "label": "とまる", "type": "perch" },
+    "fly": { "label": "飛ぶ", "type": "fly" }
+  }
+}

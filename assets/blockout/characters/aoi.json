@@ -1,0 +1,14 @@
+{
+  "label": "碧衣",
+  "legend": "オレンジの人形が碧衣です。黒い突起が顔の向き、水色の棒がポニーテールを表します。",
+  "kind": "humanoid",
+  "height": 1.6,
+  "body": { "headRadius": 0.12, "torsoRadius": 0.115, "shoulderWidth": 0.3 },
+  "hair": { "type": "ponytail", "color": "#4fb6c9" },
+  "colors": { "body": "#e07b39", "hand": "#f2c9a5", "shoe": "#5a3a22", "nose": "#222222" },
+  "poses": {
+    "stand": { "label": "立つ", "type": "stand" },
+    "sit_chair": { "label": "椅子に座る", "type": "chair", "seat": 0.45 },
+    "sit_floor": { "label": "床に座る", "type": "floor" }
+  }
+}

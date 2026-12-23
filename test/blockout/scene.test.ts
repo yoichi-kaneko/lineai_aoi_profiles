@@ -17,9 +17,11 @@ const top = (triangles: Triangle[]): number => Math.max(...values(triangles, 1))
 const bottom = (triangles: Triangle[]): number => Math.min(...values(triangles, 1));
 
 describe("部屋と人形のデータ", () => {
-  it("最初に用意した部屋と人形がそろっている", () => {
-    expect(Object.keys(rooms)).toContain("aoi_room");
-    expect(Object.keys(characters)).toEqual(expect.arrayContaining(["aoi", "ruri", "staff"]));
+  it("用意した部屋と人形がそろっている", () => {
+    expect(Object.keys(rooms)).toEqual(expect.arrayContaining(["aoi_room", "bar", "gym"]));
+    expect(Object.keys(characters)).toEqual(
+      expect.arrayContaining(["aoi", "hotaru", "ruri", "staff", "urushi"]),
+    );
   });
 
   it("部屋の家具が、壁・床・天井の内側に収まっている", () => {
@@ -97,7 +99,9 @@ describe("buildScene", () => {
   });
 
   it("部屋やカメラの名前の誤りは、使える名前を添えて知らせる", () => {
-    expect(() => buildScene(parseScene({ room: "bar", camera: "top" }), library)).toThrow(/bar/);
+    expect(() => buildScene(parseScene({ room: "nowhere", camera: "top" }), library)).toThrow(
+      /部屋のデータがありません: nowhere/,
+    );
     expect(() => buildScene(parseScene({ room: "aoi_room", camera: "back" }), library)).toThrow(
       /使える名前: .*top/,
     );

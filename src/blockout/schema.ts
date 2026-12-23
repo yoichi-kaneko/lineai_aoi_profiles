@@ -146,6 +146,11 @@ export interface Library {
   characters: Record<string, Character>;
 }
 
+/** 名前でデータを引き当てる。`constructor` など、どのオブジェクトも持つ名前には反応しない */
+export function findById<T>(entries: Record<string, T>, id: string): T | undefined {
+  return Object.hasOwn(entries, id) ? entries[id] : undefined;
+}
+
 const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 /** 寸法の上限（m）。桁の打ち間違いで描画が終わらなくなるのを防ぐ */

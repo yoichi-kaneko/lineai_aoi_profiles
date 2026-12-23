@@ -1,14 +1,15 @@
 import { buildBird, buildHumanoid } from "./characters";
 import type { MeshBuilder } from "./mesh";
-import type {
-  ChairItem,
-  Character,
-  CharacterItem,
-  Item,
-  RoundTableItem,
-  ShelfItem,
-  Shell,
-  WindowItem,
+import {
+  type ChairItem,
+  type Character,
+  type CharacterItem,
+  type Item,
+  type RoundTableItem,
+  type ShelfItem,
+  type Shell,
+  type WindowItem,
+  findById,
 } from "./schema";
 import { type Vec3, add, directionOf, scale, sideOf } from "./vec";
 
@@ -121,7 +122,7 @@ function buildCharacter(
   item: CharacterItem,
   characters: Record<string, Character>,
 ): void {
-  const character = characters[item.character];
+  const character = findById(characters, item.character);
   if (!character) throw new Error(`人形のデータがありません: ${item.character}`);
   const fail = (message: string): never => {
     throw new Error(`${item.character} の人形: ${message}`);
@@ -131,11 +132,11 @@ function buildCharacter(
     if (item.hands || item.seat !== undefined || item.foot !== undefined) {
       fail("鳥の人形では hands / seat / foot を使えません");
     }
-    const pose = character.poses[item.pose] ?? fail(`ポーズがありません: ${item.pose}`);
+    const pose = findById(character.poses, item.pose) ?? fail(`ポーズがありません: ${item.pose}`);
     buildBird(mesh, character, pose, item);
     return;
   }
-  const pose = character.poses[item.pose] ?? fail(`ポーズがありません: ${item.pose}`);
+  const pose = findById(character.poses, item.pose) ?? fail(`ポーズがありません: ${item.pose}`);
   if (pose.type !== "chair" && (item.seat !== undefined || item.foot !== undefined)) {
     fail("seat / foot は、椅子に座るポーズだけで使えます");
   }

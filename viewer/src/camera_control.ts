@@ -1,10 +1,13 @@
 import type { Camera } from "../../src/blockout/renderer";
+import { parseCamera } from "../../src/blockout/schema";
 import { type Vec3, add, length, sub } from "../../src/blockout/vec";
 
 /** 真上・真下の手前で止める角度（度）。越えると画面の上下が入れ替わる */
 const MAX_PITCH = 89;
 const MIN_DISTANCE = 0.3;
 const MAX_DISTANCE = 40;
+/** 視点と注視点がこれより近いときは、丸めると向きが大きく変わる（m） */
+const MIN_ROUNDED_DISTANCE = 0.01;
 
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
 const toDegrees = (radians: number): number => (radians * 180) / Math.PI;
@@ -63,8 +66,20 @@ const roundPoint = ([x, y, z]: Vec3): Vec3 => {
 };
 
 /** 位置を 1mm 単位に丸める。コピーする値と画面の絵を一致させるため、最終の描画にも使う */
-export function roundCamera({ pos, look, fov }: Camera): Camera {
+export function roundCamera(camera: Camera): Camera {
+  const { pos, look, fov } = camera;
+  if (length(sub(pos, look)) < MIN_ROUNDED_DISTANCE) return camera;
   return { pos: roundPoint(pos), look: roundPoint(look), fov };
+}
+
+/** コピーした設定を、CLI がそのまま受け付けるか */
+export function isUsableCamera(camera: Camera): boolean {
+  try {
+    parseCamera(roundCamera(camera));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** 場面の JSON の `camera` へそのまま貼れる文字列にする */

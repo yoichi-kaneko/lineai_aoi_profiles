@@ -17,11 +17,12 @@ GitHub へプッシュすると `.github/workflows/test.yml` が同じ `pnpm tes
 ```text
 test/
 ├── blockout/
+│   ├── characters.test.ts      # 肘を曲げる位置（上腕と前腕の長さ）
 │   ├── mesh.test.ts            # 基本の形の面の向き・貼り付く面の指定
 │   ├── renderer.test.ts        # 投影位置・前後の重なり・手前の切り取り・裏側の非表示・輪郭線
 │   ├── schema.test.ts          # 部屋・人形・場面の入力検証とエラーの場所の示し方
-│   ├── scene.test.ts           # 実際のデータの検証（家具が部屋に収まる・人形の身長・床との接触）・カメラと凡例の引き当て
-│   └── render_blockout.test.ts # 引数解釈・出力先の制限・PNG への変換
+│   ├── scene.test.ts           # 実際のデータの検証（家具が部屋に収まる・人形の身長・床に埋まらない）・部屋・人形・カメラ・凡例の引き当て
+│   └── render_blockout.test.ts # 引数解釈・場面の読み込み・出力先の制限・PNG への変換
 ├── checkin/
 │   └── get_checkins.test.ts   # チェックイン記録の読み取り・位置情報への紐づけ（引用返信・10分以内・複数枚の組）・JST 範囲計算
 ├── cloudinary/
@@ -72,7 +73,7 @@ test/
 ├── twitter/
 │   └── post.test.ts           # tmp/ 内画像パス検証・画像形式（MIME）の判定
 ├── viewer/
-│   └── camera_control.test.ts # カメラの回転・前後・平行移動と、コピーする値の丸め
+│   └── camera_control.test.ts # カメラの回転・前後・平行移動と、コピーする値の丸め・CLI が受け付ける範囲の判定
 ├── util/
 │   ├── credentials.test.ts    # 資格情報の取得元の決定（中身の環境変数 / パス）・JSON と base64 の解釈
 │   ├── download_image.test.ts # 保存ファイル名決定
@@ -109,7 +110,12 @@ CLI スクリプトをテスト対象にする場合は、`main()` の実行を
 
 ### 直接テストしている主なファイル
 
-- `src/blockout/*.ts`
+- `src/blockout/characters.ts`
+- `src/blockout/mesh.ts`
+- `src/blockout/renderer.ts`
+- `src/blockout/schema.ts`
+- `src/blockout/scene.ts`（`src/blockout/parts.ts` も、ここから間接的に検査する）
+- `src/blockout/render_blockout.ts`
 - `viewer/src/camera_control.ts`
 - `src/yamap/format.ts`
 - `src/yamap/fetch_plan.ts`

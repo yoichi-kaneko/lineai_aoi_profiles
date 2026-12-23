@@ -1,5 +1,6 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -11,7 +12,14 @@ import { fileURLToPath } from "url";
 import sharp from "sharp";
 import { FRAME_HEIGHT, FRAME_WIDTH, SUPERSAMPLE, type Frame, renderFrame } from "./renderer";
 import { buildScene } from "./scene";
-import { type Library, idFromFileName, parseCharacter, parseRoom, parseScene } from "./schema";
+import {
+  type Library,
+  type Scene,
+  idFromFileName,
+  parseCharacter,
+  parseRoom,
+  parseScene,
+} from "./schema";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PROJECT_ROOT = resolve(__dirname, "../../");
@@ -60,9 +68,18 @@ export function loadLibrary(assetsDir: string = BLOCKOUT_ASSETS_DIR): Library {
   };
 }
 
+/** 場面の JSON を読み込む。不正な値は、ファイル名と項目を示して失敗する */
+export function loadScene(scenePath: string): Scene {
+  return parseScene(readJson(scenePath), path.basename(scenePath));
+}
+
 /** シンボリックリンクをたどった実体のパスを返す。まだ無い部分は、そのままつなげる */
 function toRealPath(target: string): string {
   if (existsSync(target)) return realpathSync(target);
+  // リンク先が無いリンクは、書き込むとリンク先に新しいファイルができてしまう
+  if (lstatSync(target, { throwIfNoEntry: false })) {
+    throw new Error(`リンク先の無いシンボリックリンクへは出力できません: ${target}`);
+  }
   const parent = path.dirname(target);
   return parent === target ? target : path.join(toRealPath(parent), path.basename(target));
 }
@@ -104,7 +121,7 @@ async function main() {
   }
 
   const outputPath = resolveOutputPath(args.outputPath);
-  const scene = parseScene(readJson(resolve(PROJECT_ROOT, args.scenePath)));
+  const scene = loadScene(resolve(PROJECT_ROOT, args.scenePath));
   const { triangles, camera, legends } = buildScene(scene, loadLibrary());
   const frame = renderFrame(triangles, camera, {
     width: FRAME_WIDTH,

@@ -1,6 +1,6 @@
 import type { MeshBuilder } from "./mesh";
 import type { Bird, BirdPose, CharacterItem, Humanoid, HumanoidPose } from "./schema";
-import { type Vec3, add, directionOf, length, normalize, scale, sub } from "./vec";
+import { type Vec3, add, directionOf, dot, length, normalize, scale, sub } from "./vec";
 
 /** 手足の長さの比率を決めたときの身長（m）。これを基準に、人形の身長へ拡大・縮小する */
 const REFERENCE_HEIGHT = 1.645;
@@ -72,17 +72,26 @@ export function buildHumanoid(
     const shoulder = add(chest, add(scale(right, (side * body.shoulderWidth) / 2), up(0.03 * s)));
     const hand =
       hands?.[index] ?? add(shoulder, add(scale(forward, 0.22 * s), up(-0.42 * s)));
-    mesh.limb(shoulder, elbowOf(shoulder, hand, scale(right, side), s), 0.042 * s, colors.body);
-    mesh.limb(elbowOf(shoulder, hand, scale(right, side), s), hand, 0.036 * s, colors.body);
+    const elbow = elbowOf(shoulder, hand, scale(right, side), 0.27 * s);
+    mesh.limb(shoulder, elbow, 0.042 * s, colors.body);
+    mesh.limb(elbow, hand, 0.036 * s, colors.body);
     mesh.ball(hand, 0.05 * s, colors.hand);
   }
 }
 
-/** 上腕と前腕の長さが等しくなる位置へ、下と外側に向けて肘を曲げる */
-function elbowOf(shoulder: Vec3, hand: Vec3, outward: Vec3, s: number): Vec3 {
-  const reach = length(sub(hand, shoulder));
-  const bend = Math.sqrt(Math.max(0, (0.27 * s) ** 2 - (reach / 2) ** 2));
-  const direction = normalize(add([0, -1, 0], scale(outward, 0.4)));
+/**
+ * 上腕と前腕がどちらも `armLength` になる位置へ、下と外側に向けて肘を曲げる。
+ * 手がそれより遠いときは、肩と手の中点に置いて腕を伸ばしきる。
+ */
+export function elbowOf(shoulder: Vec3, hand: Vec3, outward: Vec3, armLength: number): Vec3 {
+  const reach = sub(hand, shoulder);
+  const bend = Math.sqrt(Math.max(0, armLength ** 2 - (length(reach) / 2) ** 2));
+  // 肩と手を結ぶ線に垂直な成分だけを使う。斜めに曲げると、上腕と前腕の長さが変わる
+  const axis = normalize(reach);
+  const acrossArm = (v: Vec3): Vec3 => sub(v, scale(axis, dot(v, axis)));
+  const preferred = acrossArm(normalize(add([0, -1, 0], scale(outward, 0.4))));
+  // 腕がちょうど曲げたい向きに伸びているときは、真横へ曲げる
+  const direction = normalize(length(preferred) > 1e-6 ? preferred : acrossArm(outward));
   return add(scale(add(shoulder, hand), 0.5), scale(direction, bend));
 }
 

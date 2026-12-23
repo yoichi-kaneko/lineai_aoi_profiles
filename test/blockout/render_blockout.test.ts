@@ -1,9 +1,14 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import os from "os";
 import path from "path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { encodePng, parseArgs, resolveOutputPath } from "../../src/blockout/render_blockout";
+import {
+  encodePng,
+  loadScene,
+  parseArgs,
+  resolveOutputPath,
+} from "../../src/blockout/render_blockout";
 import { renderFrame } from "../../src/blockout/renderer";
 
 describe("parseArgs", () => {
@@ -22,7 +27,7 @@ describe("parseArgs", () => {
   });
 });
 
-describe("resolveOutputPath", () => {
+describe("ファイルの読み書き", () => {
   let workDir: string;
   let root: string;
 
@@ -34,6 +39,14 @@ describe("resolveOutputPath", () => {
 
   afterEach(() => {
     rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it("場面の誤りを、入力したファイル名と項目で示す", () => {
+    const scenePath = path.join(workDir, "draft.json");
+    writeFileSync(scenePath, '{"room":"r","camera":{"pos":[0,1,2],"look":[0,1,0],"fov":0}}');
+    expect(() => loadScene(scenePath)).toThrow(/^draft\.json\.camera\.fov: /);
+    writeFileSync(scenePath, "{");
+    expect(() => loadScene(scenePath)).toThrow(/JSON を読み込めません: .*draft\.json/);
   });
 
   it("リポジトリの外と、リポジトリの tmp/ 配下を許す", () => {
@@ -51,6 +64,12 @@ describe("resolveOutputPath", () => {
   it.skipIf(process.platform === "win32")("外から中を指すリンクも、実体の場所で判断する", () => {
     symlinkSync(path.join(root, "assets"), path.join(workDir, "link"));
     expect(() => resolveOutputPath(path.join(workDir, "link", "base.png"), root)).toThrow(/tmp\/ 配下/);
+  });
+
+  it.skipIf(process.platform === "win32")("リンク先がまだ無いリンクへの出力を拒否する", () => {
+    mkdirSync(path.join(root, "tmp"));
+    symlinkSync(path.join("..", "assets", "new.png"), path.join(root, "tmp", "new.png"));
+    expect(() => resolveOutputPath("tmp/new.png", root)).toThrow(/リンク先の無い/);
   });
 });
 

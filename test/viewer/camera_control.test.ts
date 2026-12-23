@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCamera } from "../../src/blockout/schema";
 import { length, sub } from "../../src/blockout/vec";
-import { dolly, move, orbit, toCameraJson } from "../../viewer/src/camera_control";
+import { dolly, isUsableCamera, move, orbit, toCameraJson } from "../../viewer/src/camera_control";
 import type { Camera } from "../../src/blockout/renderer";
 
 /** 注視点の 2m 手前から、水平に奥を見る */
@@ -67,5 +67,10 @@ describe("toCameraJson", () => {
     const json = toCameraJson({ pos: [1.23456, -0.00001, 3], look: [0, 1, -2], fov: 46 });
     expect(parseCamera(JSON.parse(json))).toEqual({ pos: [1.235, 0, 3], look: [0, 1, -2], fov: 46 });
     expect(json).not.toContain("-0,");
+  });
+
+  it("視点と注視点がごく近いときは、丸めずに向きを残す", () => {
+    const near: Camera = { pos: [0.0004, 0.0004, 0.0004], look: [-0.0004, -0.0004, -0.0004], fov: 45 };
+    expect(parseCamera(JSON.parse(toCameraJson(near)))).toEqual(near);
   });
 });

@@ -71,6 +71,11 @@ button:hover {
   border-color: var(--accent);
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 button[aria-pressed="true"] {
   color: #ffffff;
   background: var(--accent);

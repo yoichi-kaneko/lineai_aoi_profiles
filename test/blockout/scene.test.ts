@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Triangle } from "../../src/blockout/mesh";
 import { loadLibrary } from "../../src/blockout/render_blockout";
-import { buildItems, buildRoom, buildScene } from "../../src/blockout/scene";
+import { buildItems, buildRoom, buildRooms, buildScene } from "../../src/blockout/scene";
 import { type CharacterItem, parseScene } from "../../src/blockout/schema";
 
 /** リポジトリにある実際のデータ。読み込めること自体が、データの検証になる */
@@ -77,6 +77,12 @@ describe("人形", () => {
     expect(() => place("aoi", "stand", { seat: 0.45 })).toThrow(/椅子に座るポーズだけ/);
     expect(() => place("ruri", "perch", { hands: [null, null] })).toThrow(/鳥の人形では/);
   });
+
+  it("どのオブジェクトも持つ名前を、登録済みと取り違えない", () => {
+    expect(() => place("constructor", "stand")).toThrow(/人形のデータがありません: constructor/);
+    expect(() => place("aoi", "constructor")).toThrow(/ポーズがありません: constructor/);
+    expect(() => place("ruri", "constructor")).toThrow(/ポーズがありません: constructor/);
+  });
 });
 
 describe("buildScene", () => {
@@ -94,6 +100,31 @@ describe("buildScene", () => {
     expect(() => buildScene(parseScene({ room: "bar", camera: "top" }), library)).toThrow(/bar/);
     expect(() => buildScene(parseScene({ room: "aoi_room", camera: "back" }), library)).toThrow(
       /使える名前: .*top/,
+    );
+    expect(() => buildScene(parseScene({ room: "constructor", camera: "top" }), library)).toThrow(
+      /部屋のデータがありません: constructor/,
+    );
+    expect(() =>
+      buildScene(parseScene({ room: "aoi_room", camera: "constructor" }), library),
+    ).toThrow(/カメラがありません: constructor/);
+  });
+});
+
+describe("buildRooms", () => {
+  it("全ての部屋を作り、作れない部屋があれば名前を添えて知らせる", () => {
+    expect(Object.keys(buildRooms(library))).toEqual(Object.keys(rooms));
+    expect(buildRooms({ rooms: {}, characters })).toEqual({});
+
+    const ghost: CharacterItem = {
+      type: "character",
+      character: "nobody",
+      pose: "stand",
+      at: [0, 0, -1],
+      yaw: 0,
+    };
+    const broken = { ...rooms.aoi_room, items: [ghost] };
+    expect(() => buildRooms({ rooms: { ...rooms, broken }, characters })).toThrow(
+      "broken.json: 人形のデータがありません: nobody",
     );
   });
 });

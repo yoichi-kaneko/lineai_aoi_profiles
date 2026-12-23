@@ -16,8 +16,11 @@ function build(run: (mesh: MeshBuilder) => void): Triangle[] {
 const pixel = ({ data, width }: Frame, x: number, y: number): number[] =>
   Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 3));
 
-/** 最も強い色の成分（0=赤、1=緑、2=青） */
-const dominant = (rgb: number[]): number => rgb.indexOf(Math.max(...rgb));
+/** 最も強い色の成分（0=赤、1=緑、2=青）。背景のような無彩色には、最も強い成分が無い */
+const dominant = (rgb: number[]): number | undefined => {
+  const strongest = [0, 1, 2].filter((channel) => rgb[channel] === Math.max(...rgb));
+  return strongest.length === 1 ? strongest[0] : undefined;
+};
 
 describe("renderFrame", () => {
   it("何も無い所は背景色で、不透明にする", () => {

@@ -3,11 +3,19 @@ import {
   type Camera,
   FRAME_HEIGHT,
   FRAME_WIDTH,
+  type FrameSize,
   SUPERSAMPLE,
 } from "../../src/blockout/renderer";
-import { buildRoom } from "../../src/blockout/scene";
-import type { Library } from "../../src/blockout/schema";
-import { dolly, move, orbit, roundCamera, toCameraJson } from "./camera_control";
+import { buildRooms } from "../../src/blockout/scene";
+import { type Library, findById } from "../../src/blockout/schema";
+import {
+  dolly,
+  isUsableCamera,
+  move,
+  orbit,
+  roundCamera,
+  toCameraJson,
+} from "./camera_control";
 import { byId, draw, onDrag, renderChoices } from "./canvas";
 
 /** 操作中は粗く描き、手が止まってから本番と同じ品質で描き直す */
@@ -32,28 +40,37 @@ export function createRoomTab(): Tab {
   const fovInput = byId("fov", HTMLInputElement);
   const fovValue = byId("fov-value", HTMLOutputElement);
   const cameraJson = byId("camera-json", HTMLElement);
+  const copyButton = byId("copy-camera", HTMLButtonElement);
   const copyStatus = byId("copy-status", HTMLElement);
 
-  let library: Library = { rooms: {}, characters: {} };
+  let rooms: Library["rooms"] = {};
+  /** 部屋ごとの三角形 */
+  let meshes: Record<string, Triangle[]> = {};
   let roomId: string | undefined;
   /** 名前付きカメラから動かしていない間だけ、その名前を持つ */
   let cameraId: string | undefined;
   let camera: Camera | undefined;
-  let triangles: Triangle[] = [];
   let isVisible = false;
 
+  const drawRoom = (size: FrameSize): void => {
+    if (!isVisible || !camera || roomId === undefined) return;
+    draw(canvas, meshes[roomId], roundCamera(camera), size);
+  };
   let draftRequest = 0;
   let finalTimer = 0;
   const requestDraw = (): void => {
     if (!isVisible) return;
     clearTimeout(finalTimer);
     finalTimer = window.setTimeout(() => {
-      if (isVisible && camera) draw(canvas, triangles, roundCamera(camera), FINAL_SIZE);
+      // ブラウザの裏にいる間に保留された粗い描画が、後から上書きしないようにする
+      cancelAnimationFrame(draftRequest);
+      draftRequest = 0;
+      drawRoom(FINAL_SIZE);
     }, SETTLE_MS);
     if (draftRequest) return;
     draftRequest = requestAnimationFrame(() => {
       draftRequest = 0;
-      if (camera) draw(canvas, triangles, camera, DRAFT_SIZE);
+      drawRoom(DRAFT_SIZE);
     });
   };
 
@@ -71,29 +88,45 @@ export function createRoomTab(): Tab {
   };
 
   const selectCamera = (id: string): void => {
-    const named = roomId === undefined ? undefined : library.rooms[roomId]?.cameras[id];
+    const named = roomId === undefined ? undefined : findById(rooms[roomId].cameras, id);
     if (named) setCamera({ pos: named.pos, look: named.look, fov: named.fov }, id);
   };
 
   const renderCameraList = (): void => {
-    const cameras = roomId === undefined ? {} : library.rooms[roomId].cameras;
+    const cameras = roomId === undefined ? {} : rooms[roomId].cameras;
     const choices = Object.entries(cameras).map(([id, { label }]) => ({ id, label }));
     renderChoices(cameraList, choices, cameraId, selectCamera);
   };
 
   const selectRoom = (id: string): void => {
     roomId = id;
-    triangles = buildRoom(library.rooms[id], library.characters);
-    const choices = Object.entries(library.rooms).map(([key, { label }]) => ({ id: key, label }));
+    const choices = Object.entries(rooms).map(([key, { label }]) => ({ id: key, label }));
     renderChoices(roomList, choices, id, (next) => {
       selectRoom(next);
-      selectCamera(Object.keys(library.rooms[next].cameras)[0]);
+      selectCamera(Object.keys(rooms[next].cameras)[0]);
     });
     renderCameraList();
   };
 
+  /** 部屋のデータが1つも無いときに、前の部屋の表示を残さない */
+  const clearRoom = (): void => {
+    roomId = undefined;
+    cameraId = undefined;
+    camera = undefined;
+    roomList.replaceChildren("部屋のデータがありません");
+    cameraList.replaceChildren();
+    cameraJson.textContent = "";
+    copyStatus.textContent = "";
+    fovValue.textContent = "";
+    fovInput.disabled = copyButton.disabled = true;
+    canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  /** カメラを動かす。CLI が受け付けない位置になる操作は、無かったことにする */
   const change = (update: (current: Camera) => Camera): void => {
-    if (camera) setCamera(update(camera));
+    if (!camera) return;
+    const next = update(camera);
+    if (isUsableCamera(next)) setCamera(next);
   };
 
   onDrag(canvas, (yaw, pitch) => change((current) => orbit(current, yaw, pitch)));
@@ -153,7 +186,7 @@ export function createRoomTab(): Tab {
   });
   window.addEventListener("blur", () => pressed.clear());
 
-  byId("copy-camera", HTMLButtonElement).addEventListener("click", async () => {
+  copyButton.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(cameraJson.textContent ?? "");
       copyStatus.textContent = "コピーしました";
@@ -166,15 +199,22 @@ export function createRoomTab(): Tab {
 
   return {
     setLibrary(next) {
-      library = next;
-      const kept = roomId !== undefined && roomId in next.rooms;
-      const id = kept ? roomId : Object.keys(next.rooms)[0];
-      if (id === undefined) return;
+      // 選んでいない部屋の誤りもここで見つける。失敗したら、直前の表示を保つ
+      meshes = buildRooms(next);
+      rooms = next.rooms;
+      const kept = roomId !== undefined && findById(rooms, roomId) !== undefined;
+      const id = kept ? roomId : Object.keys(rooms)[0];
+      if (id === undefined) {
+        clearRoom();
+        return;
+      }
+      fovInput.disabled = copyButton.disabled = false;
       selectRoom(id);
       // データを書き換えただけなら、見ていた位置を保つ
-      if (cameraId !== undefined && cameraId in next.rooms[id].cameras) selectCamera(cameraId);
-      else if (kept && camera) setCamera(camera);
-      else selectCamera(Object.keys(next.rooms[id].cameras)[0]);
+      if (kept && cameraId !== undefined && findById(rooms[id].cameras, cameraId)) {
+        selectCamera(cameraId);
+      } else if (kept && camera) setCamera(camera);
+      else selectCamera(Object.keys(rooms[id].cameras)[0]);
     },
     setVisible(visible) {
       isVisible = visible;

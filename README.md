@@ -115,6 +115,18 @@ pnpm test:all    # Agent 設定の同期検査、functions ロックの検査、
 
 GitHub へプッシュすると、`.github/workflows/test.yml` が同じ `pnpm test:all` を実行します（`workflow_dispatch` で手動実行も可能）。テストはいずれも外部 API へ接続しないため、CI 側にシークレット（`.env`）の設定は不要です。対象範囲とフィクスチャの追加手順は [test/README.md](test/README.md) を参照してください。
 
+### 下描き用の3Dデータの確認
+
+画像生成の下描きに使う部屋と人形のデータ（`assets/blockout/`）は、ブラウザで確認できます。
+
+```bash
+pnpm viewer
+```
+
+表示された URL を開き、「部屋」と「キャラクター」をタブで切り替えます。部屋は、ドラッグ・ホイール・十字キーでカメラを動かせます。起動したまま JSON を書き換えると、画面に反映されます。データの書き方は [assets/blockout/README.md](assets/blockout/README.md) を参照してください。
+
+現時点では確認用の仕組みで、碧衣の画像生成には使っていません。
+
 ### 開発エージェント設定
 
 Claude Code と Codex が共有する開発・レビュー規則は [AGENTS.md](AGENTS.md) を入口とし、詳細を [`docs/agent/`](docs/agent/) に分けています。共有開発 Skill は `.agents/skills/` が編集元です。`.claude/skills/` 側の生成物を直接編集せず、次のコマンドで同期・検査してください。
@@ -167,14 +179,16 @@ lineai_aoi_profiles/
 ├── prepare_interactive_run.sh # 対話起動（run_aoi_daily / run_aoi_scribe / run_aoi_weekly）の開始前処理
 ├── refresh_tmp.sh         # tmp/ ディレクトリのクリーンアップスクリプト
 ├── modes/                 # モード別設定（morning / noon / night / up_mountain / stay_mountain / off_mountain / scribe / talk / weekly）
-├── assets/                # 画像素材・生成ガイドライン（画像／山行構図／SNS投稿画像／結星の投影画像）
+├── assets/                # 画像素材・生成ガイドライン（画像／山行構図／SNS投稿画像／結星の投影画像）・下描き用の3Dデータ
 │   ├── image_guideline*.md      # 画像生成ガイドライン（本体・山行構図・記述例集）
 │   ├── scribe_image_guideline.md # 綴葉のレポート画像
 │   ├── weekly_image_guideline.md # 結星の投影画像
 │   ├── images/            # 生成時に添付する参考画像・設定資料
+│   ├── blockout/          # 下描き用の3Dデータ（部屋・人形）。現行の碧衣の手順からは参照しない
 │   ├── misc/              # ロゴなど、碧衣の手順からは参照しない素材
 │   └── archives/          # 旧版のガイドラインと素材（履歴の保管用。現行の手順からは参照しない）
 ├── src/                   # 各スキルの処理実装
+│   ├── blockout/          # 下描き用の3Dデータの検証と描画（viewer/ と PNG 出力の CLI で共用）
 │   ├── checkin/           # チェックイン記録（checkin_logs）の取得と、位置情報へのテキスト・写真の紐づけ
 │   ├── cloudinary/        # Cloudinary 画像・音声アップロード
 │   ├── codex/             # Codex CLI による生成物レビュー（画像プロンプト・SNS本文）
@@ -192,7 +206,8 @@ lineai_aoi_profiles/
 │   ├── twitter/           # Twitter（X）への投稿（綴葉の代筆投稿）
 │   ├── util/              # 汎用ユーティリティ（資格情報の読み込み・画像ダウンロード・秘密でない環境変数の読み取り等）
 │   └── yamap/             # YAMAP 計画書・活動記録の取得（埋め込み JSON のパース）
-├── test/                  # ルート src/・scripts/ とシェルスクリプトに対する vitest のテスト（詳細は test/README.md）
+├── viewer/                # 下描き用の3Dデータをブラウザで確認する画面（pnpm viewer）
+├── test/                  # ルート src/・scripts/・viewer/ とシェルスクリプトに対する vitest のテスト（詳細は test/README.md）
 ├── scripts/
 │   ├── sync-agent-config.mjs     # 共有開発 Skill の同期・差分検査
 │   ├── check-functions-lock.mjs  # functions/package-lock.json の健全性検査

@@ -1,0 +1,13 @@
+{
+  "label": "店員",
+  "legend": "灰色の人形が店員です。黒い突起が顔の向きを表します。",
+  "kind": "humanoid",
+  "height": 1.7,
+  "body": { "headRadius": 0.125, "torsoRadius": 0.13, "shoulderWidth": 0.34 },
+  "hair": { "type": "none" },
+  "colors": { "body": "#8f8f98", "hand": "#f2c9a5", "shoe": "#3f3f46", "nose": "#222222" },
+  "poses": {
+    "stand": { "label": "立つ", "type": "stand" },
+    "sit_chair": { "label": "椅子に座る", "type": "chair", "seat": 0.45 }
+  }
+}

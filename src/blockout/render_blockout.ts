@@ -122,7 +122,7 @@ async function main() {
 
   const outputPath = resolveOutputPath(args.outputPath);
   const scene = loadScene(resolve(PROJECT_ROOT, args.scenePath));
-  const { triangles, camera, legends } = buildScene(scene, loadLibrary());
+  const { triangles, camera, legends, cameraAngles } = buildScene(scene, loadLibrary());
   const frame = renderFrame(triangles, camera, {
     width: FRAME_WIDTH,
     height: FRAME_HEIGHT,
@@ -130,7 +130,7 @@ async function main() {
   });
   mkdirSync(path.dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, await encodePng(frame));
-  console.log(JSON.stringify({ savedPath: outputPath, legends }, null, 2));
+  console.log(JSON.stringify({ savedPath: outputPath, legends, cameraAngles }, null, 2));
 }
 
 if (isDirectRun) {

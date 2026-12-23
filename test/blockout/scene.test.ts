@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Triangle } from "../../src/blockout/mesh";
 import { loadLibrary } from "../../src/blockout/render_blockout";
-import { buildItems, buildRoom, buildRooms, buildScene } from "../../src/blockout/scene";
+import { buildItems, buildRoom, buildRooms, buildScene, cameraAngleOf } from "../../src/blockout/scene";
 import { type CharacterItem, parseScene } from "../../src/blockout/schema";
 
 /** リポジトリにある実際のデータ。読み込めること自体が、データの検証になる */
@@ -87,6 +87,38 @@ describe("人形", () => {
   });
 });
 
+describe("cameraAngleOf", () => {
+  const facing = (yaw: number) => ({ at: [1, 0, -2] as const, yaw });
+
+  it("正面を0度、真横を90度、真後ろを180度とし、左右を区別しない", () => {
+    expect(cameraAngleOf(facing(0), [1, 1.5, 3])).toBe(0);
+    expect(cameraAngleOf(facing(0), [4, 1.5, -2])).toBe(90);
+    expect(cameraAngleOf(facing(0), [-4, 1.5, -2])).toBe(90);
+    expect(cameraAngleOf(facing(0), [1, 1.5, -5])).toBe(180);
+    expect(cameraAngleOf(facing(90), [4, 1.5, -2])).toBe(0);
+    expect(cameraAngleOf(facing(-90), [4, 1.5, -2])).toBe(180);
+  });
+
+  it("カメラの高さと、yaw を360度回した値の違いに左右されない", () => {
+    expect(cameraAngleOf(facing(0), [3, 0.2, 0])).toBe(45);
+    expect(cameraAngleOf(facing(0), [3, 9, 0])).toBe(45);
+    expect(cameraAngleOf(facing(360), [3, 1.5, 0])).toBe(45);
+  });
+
+  it("カメラが真上にあるときは null を返す", () => {
+    expect(cameraAngleOf(facing(0), [1, 6, -2])).toBeNull();
+  });
+
+  // #372 で画像を生成して比べた場面。文章の指定は順に、真横・背面・背面
+  it.each([
+    { scene: "バー", at: [-0.85, 0, -1.95], yaw: -90, pos: [0.35, 1.5, -0.05], angle: 122 },
+    { scene: "自室", at: [-0.2, 0, -2.35], yaw: -118, pos: [1.35, 1.4, -0.75], angle: 162 },
+    { scene: "側屈", at: [0.45, 0, -2], yaw: 180, pos: [0.3, 1.3, 1.25], angle: 177 },
+  ] as const)("比較に使った$sceneの場面は $angle 度になる", ({ at, yaw, pos, angle }) => {
+    expect(cameraAngleOf({ at, yaw }, pos)).toBe(angle);
+  });
+});
+
 describe("buildScene", () => {
   it("名前のカメラを部屋から引き当て、置いた人形の凡例を重複なく返す", () => {
     const aoi = { type: "character", character: "aoi", pose: "stand", at: [0, 0, -2] };
@@ -96,6 +128,26 @@ describe("buildScene", () => {
     expect(built.camera).toMatchObject({ fov: rooms.aoi_room.cameras.top.fov });
     expect(built.legends).toEqual([characters.aoi.legend, characters.ruri.legend]);
     expect(built.triangles.length).toBeGreaterThan(buildRoom(rooms.aoi_room, characters).length);
+  });
+
+  it("人形ごとのカメラ方向を、置いた順に、同じ人形もまとめずに返す", () => {
+    const place = (character: string, pose: string, yaw: number) => ({
+      type: "character",
+      character,
+      pose,
+      at: [0, 0, -3],
+      yaw,
+    });
+    const scene = parseScene({
+      room: "aoi_room",
+      camera: { pos: [0, 1.5, -1], look: [0, 1, -3], fov: 45 },
+      items: [place("aoi", "stand", 180), place("ruri", "perch", 90), place("aoi", "stand", 0)],
+    });
+    expect(buildScene(scene, library).cameraAngles).toEqual([
+      { character: "aoi", angle: 180 },
+      { character: "ruri", angle: 90 },
+      { character: "aoi", angle: 0 },
+    ]);
   });
 
   it("部屋やカメラの名前の誤りは、使える名前を添えて知らせる", () => {

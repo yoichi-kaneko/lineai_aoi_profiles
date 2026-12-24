@@ -195,8 +195,8 @@ importers:
         specifier: 11.5.0
         version: 11.5.0
       '@todoist/sdk':
-        specifier: 25.2.0
-        version: 25.2.0(type-fest@5.10.0)
+        specifier: 25.3.0
+        version: 25.3.0(type-fest@5.10.0)
       cheerio:
         specifier: 1.2.0
         version: 1.2.0
@@ -977,8 +977,8 @@ packages:
     resolution: {integrity: sha512-4zXqqxCPZFUQ5ByaqaCrMCiaKo2aJ7df05sVEy+hdWMtDzNXIkPoy8S0ZpgYZSrBAii/3YtLAAkfq92lNeEd0g==}
     engines: {node: '>=18.0.0'}
 
-  '@todoist/sdk@25.2.0':
-    resolution: {integrity: sha512-rEJ84MKrrIZkit8MFJBweLNwPPut4Z6/SuXCQ79dsU57EnEQtTed02WIkEzYeSitkhyrjb5z7TlDKOCGfH+oqw==}
+  '@todoist/sdk@25.3.0':
+    resolution: {integrity: sha512-D4N/5iJpd998DRP5VKF5v/k8Z10Ohfs0K3wl/f1TItWjSAL46m6rTnJTI3YuunakceHqOGukG+2EyNjsJAj6Og==}
     engines: {node: '>=24', npm: '>=11'}
     peerDependencies:
       type-fest: ^4.12.0 || ^5.5.0
@@ -3196,7 +3196,7 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@todoist/sdk@25.2.0(type-fest@5.10.0)':
+  '@todoist/sdk@25.3.0(type-fest@5.10.0)':
     dependencies:
       '@doist/sdk-kmp': 0.6.0
       camelcase: 6.3.0

@@ -25,7 +25,7 @@
         "firebase-admin": "14.7.0",
         "google-auth-library": "11.4.1",
         "googleapis": "191.0.0",
-        "openai": "7.80.0",
+        "openai": "7.82.1",
         "qrcode": "1.5.4",
         "sharp": "0.35.6",
         "twitter-api-v2": "1.31.0",

@@ -79,15 +79,16 @@ export interface BuiltScene {
 
 /** 場面が指す部屋・カメラ・人形を引き当て、描画できる形にする */
 export function buildScene(scene: Scene, { rooms, characters }: Library): BuiltScene {
-  const room = findById(rooms, scene.room);
+  const room = typeof scene.room === "string" ? findById(rooms, scene.room) : scene.room;
   if (!room) throw new Error(`部屋のデータがありません: ${scene.room}`);
 
   let camera: Camera | undefined;
   if (typeof scene.camera === "string") {
     camera = findById(room.cameras, scene.camera);
     if (!camera) {
-      const names = Object.keys(room.cameras).join(" / ");
-      throw new Error(`${scene.room} にカメラがありません: ${scene.camera}（使える名前: ${names}）`);
+      const roomName = typeof scene.room === "string" ? scene.room : room.label;
+      const names = Object.keys(room.cameras).join(" / ") || "なし";
+      throw new Error(`${roomName} にカメラがありません: ${scene.camera}（使える名前: ${names}）`);
     }
   } else {
     camera = scene.camera;

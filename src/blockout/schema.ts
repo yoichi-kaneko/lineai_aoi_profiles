@@ -134,7 +134,8 @@ export type Character = Humanoid | Bird;
 
 /** 描画する場面。部屋に、カメラと、その場面だけの部品を足す */
 export interface Scene {
-  room: string;
+  /** 用意した部屋の名前、またはその場面のために作った部屋 */
+  room: string | Room;
   /** 部屋に登録したカメラの名前、または直接の指定 */
   camera: string | Camera;
   items: Item[];
@@ -416,14 +417,21 @@ function parseItem(value: unknown, path: string): Item {
   } as Item;
 }
 
-export function parseRoom(value: unknown, path = "room"): Room {
+function readRoom(value: unknown, path: string, needsCameras: boolean): Room {
   const fields = readObject(value, path, ["label", "shell", "items", "cameras"]);
   return {
     label: readText(fields.label, `${path}.label`),
     shell: parseShell(fields.shell, `${path}.shell`),
     items: readList(fields.items, `${path}.items`, parseItem),
-    cameras: readMap(fields.cameras, `${path}.cameras`, parseNamedCamera),
+    cameras:
+      fields.cameras === undefined && !needsCameras
+        ? {}
+        : readMap(fields.cameras, `${path}.cameras`, parseNamedCamera),
   };
+}
+
+export function parseRoom(value: unknown, path = "room"): Room {
+  return readRoom(value, path, true);
 }
 
 function parseHumanoidPose(value: unknown, path: string): HumanoidPose {
@@ -496,10 +504,18 @@ export function parseCharacter(value: unknown, path = "character"): Character {
   };
 }
 
+/** 場面の部屋を、用意した部屋の名前か、部屋のデータそのものとして読む */
+function readSceneRoom(value: unknown, path: string): string | Room {
+  if (typeof value === "string") return readId(value, path);
+  if (value === undefined) fail(path, "部屋の名前か、部屋のデータを指定してください");
+  // カメラは場面の `camera` へ直接書けるため、部屋のデータには無くてもよい
+  return readRoom(value, path, false);
+}
+
 export function parseScene(value: unknown, path = "scene"): Scene {
   const fields = readObject(value, path, ["room", "camera", "items"]);
   return {
-    room: readId(fields.room, `${path}.room`),
+    room: readSceneRoom(fields.room, `${path}.room`),
     camera:
       typeof fields.camera === "string"
         ? readId(fields.camera, `${path}.camera`)

@@ -116,6 +116,28 @@ describe("parseScene", () => {
   it("部屋の名前に、ファイルのパスを書けない", () => {
     expect(() => parseScene({ room: "../secrets", camera })).toThrow(/scene\.room/);
   });
+
+  it("部屋のデータを直接書け、その部屋ではカメラを省略できる", () => {
+    const { cameras, ...withoutCameras } = room();
+    expect(parseScene({ room: room(), camera: "front" }).room).toEqual(parseRoom(room()));
+    expect(parseScene({ room: withoutCameras, camera }).room).toEqual({
+      ...parseRoom(room()),
+      cameras: {},
+    });
+    expect(() => parseRoom(withoutCameras)).toThrow(/^room\.cameras: /);
+    expect(() => parseScene({ room: { ...withoutCameras, cameras: {} }, camera })).toThrow(
+      /^scene\.room\.cameras: 1つ以上/,
+    );
+  });
+
+  it("直接書いた部屋の誤りも、場面のファイル名からの道筋で示す", () => {
+    const box = { type: "box", at: [0, 0, 0], size: [1, 0, 1], color: "#123456" };
+    expect(() => parseScene({ room: { ...room(), items: [box] }, camera }, "draft.json")).toThrow(
+      /^draft\.json\.room\.items\[0\]\.size\[1\]: 0 より大きい値/,
+    );
+    expect(() => parseScene({ camera })).toThrow(/^scene\.room: 部屋の名前か、部屋のデータ/);
+    expect(() => parseScene({ room: 1, camera })).toThrow(/^scene\.room: オブジェクト/);
+  });
 });
 
 describe("idFromFileName", () => {

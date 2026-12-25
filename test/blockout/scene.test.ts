@@ -150,6 +150,20 @@ describe("buildScene", () => {
     ]);
   });
 
+  it("直接書いた部屋を、同じ中身の用意した部屋と同じに描く", () => {
+    const camera = { pos: [0, 1.5, -1], look: [0, 1, -3], fov: 45 };
+    const items = [{ type: "character", character: "aoi", pose: "stand", at: [0, 0, -3] }];
+    const { cameras, ...inlineRoom } = rooms.aoi_room;
+    const inline = buildScene(parseScene({ room: inlineRoom, camera, items }), library);
+    expect(inline).toEqual(buildScene(parseScene({ room: "aoi_room", camera, items }), library));
+
+    const named = parseScene({ room: rooms.aoi_room, camera: "top" });
+    expect(buildScene(named, library).camera).toEqual(cameras.top);
+    expect(() => buildScene(parseScene({ room: inlineRoom, camera: "top" }), library)).toThrow(
+      `${inlineRoom.label} にカメラがありません: top（使える名前: なし）`,
+    );
+  });
+
   it("部屋やカメラの名前の誤りは、使える名前を添えて知らせる", () => {
     expect(() => buildScene(parseScene({ room: "nowhere", camera: "top" }), library)).toThrow(
       /部屋のデータがありません: nowhere/,

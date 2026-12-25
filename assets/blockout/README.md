@@ -37,7 +37,7 @@
 
 ## 場面を PNG に描く
 
-場面の JSON に、部屋の名前・カメラ・その場面だけの部品を書きます。`camera` には、部屋に登録したカメラの名前か、確認画面でコピーした値を入れます。
+場面の JSON に、部屋・カメラ・その場面だけの部品を書きます。`room` には、`rooms/` にある部屋の名前か、部屋のデータそのもの（[場面のために部屋を作る](#場面のために部屋を作る)）を入れます。`camera` には、部屋に登録したカメラの名前か、確認画面でコピーした値を入れます。
 
 ```json
 {
@@ -55,6 +55,34 @@ pnpm exec tsx src/blockout/render_blockout.ts <場面のJSONパス> <出力PNG�
 ```
 
 保存先のパス（`savedPath`）、置いた人形の凡例（`legends`）、人形ごとのカメラ方向（`cameraAngles`）を JSON で出力します。開発中の出力先は、リポジトリの外にしてください（`tmp/` は碧衣の実行専用です）。リポジトリの中の `tmp/` 以外は、素材の上書きを防ぐため指定できません。
+
+### 場面のために部屋を作る
+
+`rooms/` に無い場所を描くときは、`room` に部屋のデータを直接書きます。書き方は `rooms/{名前}.json` と同じで、カメラを場面の `camera` に直接書くなら、部屋の `cameras` は省略できます。部屋と場面が1つのファイルにまとまるため、そのファイルだけで同じ下描きを描き直せます。
+
+```json
+{
+  "room": {
+    "label": "喫茶店の窓際",
+    "shell": {
+      "size": [4, 2.6, 4],
+      "walls": ["back", "left", "right"],
+      "wallColor": "#d8cbb8",
+      "floorColors": ["#a58a6c", "#9a7f62"],
+      "ceilingColor": "#e6dfd3"
+    },
+    "items": [
+      { "type": "window", "name": "通り側の窓", "at": [0, 0.8, -4], "size": [2.4, 1.4], "panes": 3, "color": "#9fc3dc" },
+      { "type": "round_table", "name": "窓際の卓", "at": [0, 0, -2.8], "radius": 0.38, "height": 0.72, "color": "#8b6a4a" },
+      { "type": "chair", "name": "碧衣の椅子", "at": [-0.7, 0, -2.8], "seat": 0.45, "color": "#454d5a", "yaw": 90 }
+    ]
+  },
+  "camera": { "pos": [1.4, 1.5, -0.6], "look": [-0.3, 0.8, -2.9], "fov": 45 },
+  "items": [
+    { "type": "character", "character": "aoi", "pose": "sit_chair", "at": [-0.7, 0, -2.8], "yaw": 90 }
+  ]
+}
+```
 
 ### カメラ方向の照合
 

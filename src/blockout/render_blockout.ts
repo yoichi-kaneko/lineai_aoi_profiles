@@ -60,12 +60,28 @@ function loadDirectory<T>(dir: string, parse: (value: unknown, path: string) => 
   );
 }
 
+function loadCharacters(assetsDir: string): Library["characters"] {
+  return loadDirectory(path.join(assetsDir, "characters"), parseCharacter);
+}
+
 /** 部屋と人形のデータをすべて読み込む。1つでも不正なら、ファイル名と項目を示して失敗する */
 export function loadLibrary(assetsDir: string = BLOCKOUT_ASSETS_DIR): Library {
   return {
     rooms: loadDirectory(path.join(assetsDir, "rooms"), parseRoom),
-    characters: loadDirectory(path.join(assetsDir, "characters"), parseCharacter),
+    characters: loadCharacters(assetsDir),
   };
+}
+
+/**
+ * 場面を描くのに要るデータを読み込む。部屋を直接書いた場面では `rooms/` を読まず、
+ * 使わない部屋のデータの誤りで描画が止まらないようにする。
+ */
+export function loadLibraryFor(
+  scene: Scene,
+  assetsDir: string = BLOCKOUT_ASSETS_DIR,
+): Library {
+  if (typeof scene.room === "string") return loadLibrary(assetsDir);
+  return { rooms: {}, characters: loadCharacters(assetsDir) };
 }
 
 /** 場面の JSON を読み込む。不正な値は、ファイル名と項目を示して失敗する */
@@ -122,7 +138,7 @@ async function main() {
 
   const outputPath = resolveOutputPath(args.outputPath);
   const scene = loadScene(resolve(PROJECT_ROOT, args.scenePath));
-  const { triangles, camera, legends, cameraAngles } = buildScene(scene, loadLibrary());
+  const { triangles, camera, legends, cameraAngles } = buildScene(scene, loadLibraryFor(scene));
   const frame = renderFrame(triangles, camera, {
     width: FRAME_WIDTH,
     height: FRAME_HEIGHT,

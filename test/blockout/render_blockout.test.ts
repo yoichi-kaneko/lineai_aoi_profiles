@@ -1,15 +1,26 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "fs";
 import os from "os";
 import path from "path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  BLOCKOUT_ASSETS_DIR,
   encodePng,
+  loadLibraryFor,
   loadScene,
   parseArgs,
   resolveOutputPath,
 } from "../../src/blockout/render_blockout";
 import { renderFrame } from "../../src/blockout/renderer";
+import { parseScene } from "../../src/blockout/schema";
 
 describe("parseArgs", () => {
   it("場面の JSON と出力 PNG の2つを受け取る", () => {
@@ -47,6 +58,26 @@ describe("ファイルの読み書き", () => {
     expect(() => loadScene(scenePath)).toThrow(/^draft\.json\.camera\.fov: /);
     writeFileSync(scenePath, "{");
     expect(() => loadScene(scenePath)).toThrow(/JSON を読み込めません: .*draft\.json/);
+  });
+
+  it("部屋を直接書いた場面は、使わない部屋のデータに誤りがあっても読み込める", () => {
+    cpSync(BLOCKOUT_ASSETS_DIR, workDir, { recursive: true });
+    writeFileSync(path.join(workDir, "rooms", "broken.json"), "{");
+    const camera = { pos: [0, 1.5, -1], look: [0, 1, -3], fov: 45 };
+    const shell = {
+      size: [4, 2.6, 4],
+      walls: ["back"],
+      wallColor: "#d8cbb8",
+      floorColors: ["#a58a6c", "#9a7f62"],
+      ceilingColor: null,
+    };
+    const inline = parseScene({ room: { label: "喫茶店", shell, items: [] }, camera });
+    const { rooms, characters } = loadLibraryFor(inline, workDir);
+    expect(rooms).toEqual({});
+    expect(Object.keys(characters)).toContain("aoi");
+
+    const named = parseScene({ room: "aoi_room", camera });
+    expect(() => loadLibraryFor(named, workDir)).toThrow(/JSON を読み込めません: .*broken\.json/);
   });
 
   it("リポジトリの外と、リポジトリの tmp/ 配下を許す", () => {

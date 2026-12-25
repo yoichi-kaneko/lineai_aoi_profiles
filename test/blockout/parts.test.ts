@@ -52,6 +52,16 @@ describe("table", () => {
   });
 });
 
+describe("round_table", () => {
+  const roundTable = { type: "round_table", at: [0, 0, -1], radius: 0.4, height: 0.7, color: COLOR };
+
+  it("下限の高さでも床の下へ張り出さず、それより低い値は拒否する", () => {
+    expect(range(build(roundTable), 1)).toEqual([0, 0.7]);
+    expect(range(build({ ...roundTable, height: 0.1 }), 1)).toEqual([0, 0.1]);
+    expect(() => build({ ...roundTable, height: 0.02 })).toThrow(/items\[0\]\.height: 0\.1〜100/);
+  });
+});
+
 /** 天板を除いた、床に届く部分 */
 const standingOnFloor = (triangles: Triangle[]): Triangle[] =>
   triangles.filter(({ points }) => points.some((point) => point[1] < 0.01));
@@ -76,6 +86,16 @@ describe("counter", () => {
   it("下限の高さでも床の下へ張り出さず、それより低い値は拒否する", () => {
     expect(range(build({ ...counter, size: [2, 0.1, 0.6] }), 1)).toEqual([0, 0.1]);
     expect(() => build({ ...counter, size: [2, 0.02, 0.6] })).toThrow(/size\[1\]: 0\.1〜100/);
+  });
+});
+
+describe("chair", () => {
+  const chair = { type: "chair", at: [0, 0, -1], seat: 0.45, color: COLOR };
+
+  it("下限の高さでも床の下へ張り出さず、それより低い値は拒否する", () => {
+    expect(range(build(chair), 1)[0]).toBe(0);
+    expect(range(build({ ...chair, seat: 0.1 }), 1)[0]).toBe(0);
+    expect(() => build({ ...chair, seat: 0.02 })).toThrow(/items\[0\]\.seat: 0\.1〜100/);
   });
 });
 

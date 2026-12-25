@@ -21,7 +21,7 @@
    - 破壊的変更（BREAKING CHANGES、非推奨化、既定値の変更、API の削除）を拾う。
 3. このリポジトリでの使われ方
    - `src/`、`functions/src/`、`test/`、`functions/test/`、`scripts/`、設定ファイル（`tsconfig.json`、`functions/tsconfig.json`、`vitest.config.ts` など）で該当パッケージを import・参照している箇所を検索し、変更点が当たるかを照合する。
-   - テストは外部 API に接続しない純関数が中心のため、外部 API クライアント（`openai`、`@google/genai`、`@line/bot-sdk`、`googleapis` など）の通信や応答形式の変更はローカル検証（[verification.md](verification.md)）では検出できない。リリースノートと使用箇所の照合で判断する。
+   - テストは外部 API に接続しない純関数が中心のため、外部 API クライアント（`openai`、`@line/bot-sdk`、`googleapis` など）の通信や応答形式の変更はローカル検証（[verification.md](verification.md)）では検出できない。リリースノートと使用箇所の照合で判断する。
    - 次の「このリポジトリ固有の確認事項」に該当するものは必ず確認する。
 
 ## このリポジトリ固有の確認事項

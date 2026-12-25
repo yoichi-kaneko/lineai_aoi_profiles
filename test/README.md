@@ -196,6 +196,7 @@ Swarm（Foursquare）の API から取得したデータを使って生成した
 |---|---|---|
 | `kumotoriyama_day_trip.json` | `activities/49604731` | 日帰り・チェックポイント19件 |
 | `akaishidake_two_days.json` | `activities/42223530` | 1泊2日・チェックポイント29件 |
+| `nebisodake_day_trip.json` | `activities/53038932` | 日帰り・チェックポイント9件。地点に標高と山頂の印（`isSummit`）が無く、地点種別（`landmarkTypeId`）だけがある |
 
 期待値は **YAMAP の画面表示に実際に出ている値**を書いている
 （タイム `6時間34分` は画面の `06:34`、距離 `23.3km` は画面の `23.3km` に対応する）。

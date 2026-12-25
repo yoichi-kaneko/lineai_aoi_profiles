@@ -22,11 +22,16 @@ import {
 // 埋め込みJSONは素のHTTP GETで返るため、ブラウザによるレンダリングは不要
 // （計画を取得する fetch_plan.ts と同じ方式）。
 
+// altitude / isSummit は含まれない記録がある。その場合、山頂かどうかは landmarkTypeId で見分ける
 type YamapLandmark = {
   name?: string | null;
   altitude?: number | null;
   isSummit?: boolean | null;
+  landmarkTypeId?: number | null;
 };
+
+/** 山頂を表す地点種別（landmarkTypeId） */
+const SUMMIT_LANDMARK_TYPE_ID = 19;
 
 export type YamapActivityCheckpoint = {
   enteredAt?: number | null;
@@ -243,6 +248,8 @@ function parseCheckpoint(value: unknown, label: string): YamapActivityCheckpoint
           : landmarkRaw.isSummit == null
             ? (landmarkRaw.isSummit as null | undefined)
             : null,
+      // 山頂の判定だけに使う補助の値のため、型が違ってもレポート全体は止めない
+      landmarkTypeId: isFiniteNumber(landmarkRaw.landmarkTypeId) ? landmarkRaw.landmarkTypeId : null,
     };
   }
   return {
@@ -262,16 +269,22 @@ function checkpointName(checkpoint: YamapActivityCheckpoint): string {
   return checkpoint.landmark?.name?.trim() || "地点名不明";
 }
 
+/** 山頂の地点かどうかを判定する。isSummit があればそれを正とし、無ければ地点種別で見分ける */
+function isSummitLandmark(landmark: YamapLandmark): boolean {
+  return landmark.isSummit ?? landmark.landmarkTypeId === SUMMIT_LANDMARK_TYPE_ID;
+}
+
 /**
  * 登頂した山を初回通過順に重複を除いて並べる。
- * 画面の「山の情報」は埋め込みJSONに無いが、isSummit のチェックポイントで代替できる
+ * 画面の「山の情報」は埋め込みJSONに無いが、山頂のチェックポイントで代替できる
  * （実際に踏んだ山頂という意味ではむしろこちらが正確）。
  */
 function summitNames(checkpoints: YamapActivityCheckpoint[]): string[] {
   const names: string[] = [];
   for (const checkpoint of checkpoints) {
-    const name = checkpoint.landmark?.name?.trim();
-    if (checkpoint.landmark?.isSummit && name && !names.includes(name)) {
+    const landmark = checkpoint.landmark;
+    const name = landmark?.name?.trim();
+    if (landmark && name && isSummitLandmark(landmark) && !names.includes(name)) {
       names.push(name);
     }
   }

@@ -198,8 +198,8 @@ importers:
         specifier: 1.2.0
         version: 1.2.0
       cloudinary:
-        specifier: 2.12.0
-        version: 2.12.0
+        specifier: 2.12.1
+        version: 2.12.1
       dotenv:
         specifier: 18.0.10
         version: 18.0.10
@@ -266,8 +266,8 @@ importers:
         specifier: 11.5.0
         version: 11.5.0
       cloudinary:
-        specifier: 2.12.0
-        version: 2.12.0
+        specifier: 2.12.1
+        version: 2.12.1
       google-auth-library:
         specifier: 11.4.1
         version: 11.4.1
@@ -1289,8 +1289,8 @@ packages:
     resolution: {integrity: sha512-uyzC+PpMMRawbouHO+3mlisr3QfEDObmo2pN4oTTF6dZncZgpIzdasZx0tRBFI1dMsqCLZZXMtz8cUuvYqHdbw==}
     engines: {node: '>=20 <=24'}
 
-  cloudinary@2.12.0:
-    resolution: {integrity: sha512-YUPC+Ch0vi8nBr5/vpFb1DAh66j0nM4z3yCIY7sF8quESr46g+1CzwpW053IpCs6m+A1Vm1ac950U0AkDB0e1w==}
+  cloudinary@2.12.1:
+    resolution: {integrity: sha512-31kgF+xf3WBvOAqL8fsT0VRrLe4NncW6OB57pWspwmkX9n4PszMeDc1m1MqfJcvh8sUQYrzzaojgO7ZX6kkHqQ==}
     engines: {node: '>=9'}
 
   color-convert@2.0.1:
@@ -3453,7 +3453,7 @@ snapshots:
       util: 0.12.5
       uuid: 8.3.2
 
-  cloudinary@2.12.0:
+  cloudinary@2.12.1:
     dependencies:
       lodash: 4.18.1
 

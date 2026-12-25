@@ -9,6 +9,7 @@
   "poses": {
     "stand": { "label": "立つ", "type": "stand" },
     "sit_chair": { "label": "椅子に座る", "type": "chair", "seat": 0.45 },
-    "sit_floor": { "label": "床に座る", "type": "floor" }
+    "sit_floor": { "label": "床に座る", "type": "floor" },
+    "sit_seiza": { "label": "正座する", "type": "seiza" }
   }
 }

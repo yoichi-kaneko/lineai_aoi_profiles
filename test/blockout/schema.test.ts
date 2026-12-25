@@ -97,6 +97,7 @@ describe("parseCharacter", () => {
     expect(withPose({ label: "座る", type: "chair", seat: 0.45 })).not.toThrow();
     expect(withPose({ label: "座る", type: "chair" })).toThrow(/poses\.p\.seat/);
     expect(withPose({ label: "立つ", type: "stand", seat: 0.45 })).toThrow(/chair のポーズだけ/);
+    expect(withPose({ label: "正座する", type: "seiza" })).not.toThrow();
     expect(() => parseCharacter({ ...humanoid(), hair: { type: "ponytail" } })).toThrow(/hair\.color/);
   });
 });

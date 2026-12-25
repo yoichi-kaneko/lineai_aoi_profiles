@@ -24,6 +24,8 @@ export function buildHumanoid(
   let hipHeight = 0.84 * s;
   if (pose.type === "chair") hipHeight = (seat ?? pose.seat) + 0.09 * s;
   if (pose.type === "floor") hipHeight = body.torsoRadius;
+  // かかとの上に腰を下ろす
+  if (pose.type === "seiza") hipHeight = 0.19 * s;
   /** 立ったときの頭のてっぺんが、ちょうど身長の高さになるようにする */
   const headHeight = hipHeight + character.height - 0.84 * s - body.headRadius;
   const hip = add(at, up(hipHeight));
@@ -61,13 +63,18 @@ export function buildHumanoid(
     } else if (pose.type === "floor") {
       knee = add(hipJoint, add(scale(forward, 0.4 * s), up(0.25 * s)));
       ankle = add(add(at, scale(right, side * 0.08 * s)), add(scale(forward, 0.62 * s), up(0.05 * s)));
+    } else if (pose.type === "seiza") {
+      knee = add(hipJoint, add(scale(forward, 0.4 * s), up(-0.12 * s)));
+      ankle = add(hipJoint, add(scale(forward, 0.02 * s), up(-0.14 * s)));
     } else {
       knee = add(hipJoint, up(-0.4 * s));
       ankle = add(hipJoint, up(-0.79 * s));
     }
     mesh.limb(hipJoint, knee, 0.07 * s, colors.body);
     mesh.limb(knee, ankle, 0.05 * s, colors.body);
-    mesh.limb(ankle, add(ankle, scale(forward, 0.14 * s)), 0.04 * s, colors.shoe);
+    // 正座では足の甲を床につけ、つま先を後ろへ向ける
+    const toe = scale(forward, (pose.type === "seiza" ? -0.14 : 0.14) * s);
+    mesh.limb(ankle, add(ankle, toe), 0.04 * s, colors.shoe);
 
     const shoulder = add(chest, add(scale(right, (side * body.shoulderWidth) / 2), up(0.03 * s)));
     const hand =

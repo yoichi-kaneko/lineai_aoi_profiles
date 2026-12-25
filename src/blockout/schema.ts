@@ -63,12 +63,34 @@ export interface RoundTableItem extends ItemBase {
   height: number;
   color: string;
 }
+/** 四角いテーブル。`at` は床の上の中央。低くすれば座卓になる */
+export interface TableItem extends ItemBase {
+  type: "table";
+  /** [幅, 天板の上面までの高さ, 奥行き] */
+  size: Vec3;
+  color: string;
+  yaw: number;
+}
+/** カウンター。`at` は床の上の中央、`yaw` は客席側の向き。客席側は、膝が入るよう天板だけが張り出す */
+export interface CounterItem extends ItemBase {
+  type: "counter";
+  /** [客席に沿った長さ, 天板の上面までの高さ, 天板の奥行き] */
+  size: Vec3;
+  color: string;
+  yaw: number;
+}
 /** 椅子。`yaw` は座った人が向く向き */
 export interface ChairItem extends ItemBase {
   type: "chair";
   seat: number;
   color: string;
   yaw: number;
+}
+/** 背もたれの無い、一本脚の丸い椅子 */
+export interface StoolItem extends ItemBase {
+  type: "stool";
+  seat: number;
+  color: string;
 }
 /** 人形。`at` は立つ位置・座る位置を床へ下ろした点（椅子なら椅子と同じ値、鳥なら足元） */
 export interface CharacterItem extends ItemBase {
@@ -91,7 +113,10 @@ export type Item =
   | WindowItem
   | ShelfItem
   | RoundTableItem
+  | TableItem
+  | CounterItem
   | ChairItem
+  | StoolItem
   | CharacterItem;
 
 export interface NamedCamera extends Camera {
@@ -108,7 +133,10 @@ export interface Room {
 export type HumanoidPose =
   | { type: "stand"; label: string }
   | { type: "chair"; label: string; seat: number }
-  | { type: "floor"; label: string };
+  /** 床に腰を下ろし、膝を立てて座る */
+  | { type: "floor"; label: string }
+  /** 正座。膝が低いため、低い座卓にも向かえる */
+  | { type: "seiza"; label: string };
 export type BirdPose = { type: "perch"; label: string } | { type: "fly"; label: string };
 
 interface CharacterBase {
@@ -369,12 +397,35 @@ const ITEM_READERS: {
       color: readColor(f.color, `${path}.color`),
     }),
   },
+  table: {
+    keys: ["size", "color", "yaw"],
+    read: (f, path) => ({
+      size: readSize(f.size, `${path}.size`),
+      color: readColor(f.color, `${path}.color`),
+      yaw: readYaw(f.yaw, `${path}.yaw`),
+    }),
+  },
+  counter: {
+    keys: ["size", "color", "yaw"],
+    read: (f, path) => ({
+      size: readSize(f.size, `${path}.size`),
+      color: readColor(f.color, `${path}.color`),
+      yaw: readYaw(f.yaw, `${path}.yaw`),
+    }),
+  },
   chair: {
     keys: ["seat", "color", "yaw"],
     read: (f, path) => ({
       seat: readLength(f.seat, `${path}.seat`),
       color: readColor(f.color, `${path}.color`),
       yaw: readYaw(f.yaw, `${path}.yaw`),
+    }),
+  },
+  stool: {
+    keys: ["seat", "color"],
+    read: (f, path) => ({
+      seat: readLength(f.seat, `${path}.seat`),
+      color: readColor(f.color, `${path}.color`),
     }),
   },
   character: {
@@ -428,7 +479,7 @@ export function parseRoom(value: unknown, path = "room"): Room {
 
 function parseHumanoidPose(value: unknown, path: string): HumanoidPose {
   const fields = readObject(value, path, ["type", "label", "seat"]);
-  const type = readChoice(fields.type, `${path}.type`, ["stand", "chair", "floor"]);
+  const type = readChoice(fields.type, `${path}.type`, ["stand", "chair", "floor", "seiza"]);
   const label = readText(fields.label, `${path}.label`);
   if (type === "chair") return { type, label, seat: readLength(fields.seat, `${path}.seat`) };
   if (fields.seat !== undefined) fail(`${path}.seat`, "chair のポーズだけで使えます");

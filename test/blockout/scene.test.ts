@@ -18,7 +18,9 @@ const bottom = (triangles: Triangle[]): number => Math.min(...values(triangles, 
 
 describe("部屋と人形のデータ", () => {
   it("用意した部屋と人形がそろっている", () => {
-    expect(Object.keys(rooms)).toEqual(expect.arrayContaining(["aoi_room", "bar", "gym"]));
+    expect(Object.keys(rooms)).toEqual(
+      expect.arrayContaining(["aoi_room", "bar", "gym", "izakaya_zashiki"]),
+    );
     expect(Object.keys(characters)).toEqual(
       expect.arrayContaining(["aoi", "hotaru", "ruri", "staff", "urushi"]),
     );
@@ -62,6 +64,17 @@ describe("人形", () => {
     const low = top(place("aoi", "sit_chair", { seat: 0.45 }));
     expect(top(place("aoi", "sit_chair", { seat: 0.72, foot: 0.25 })) - low).toBeCloseTo(0.27);
     expect(top(place("aoi", "sit_chair"))).toBeCloseTo(low);
+  });
+
+  it("正座の膝は低い座卓の天板の下に収まり、膝を立てて座ると収まらない", () => {
+    // 座敷の見本の座卓。天板の下面は、座る面から 0.29m の高さにある
+    const underTable = 0.29;
+    const knees = (pose: string) =>
+      place("aoi", pose, { hands: [[-0.2, 0.6, 0], [0.2, 0.6, 0]] }).filter(({ points }) =>
+        points.every((point) => point[2] > 0.25),
+      );
+    expect(top(knees("sit_seiza"))).toBeLessThan(underTable);
+    expect(top(knees("sit_floor"))).toBeGreaterThan(underTable);
   });
 
   it("yaw が 0 のとき手前を向き、右手は画面の左側に来る", () => {

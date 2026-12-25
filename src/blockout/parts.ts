@@ -4,10 +4,13 @@ import {
   type ChairItem,
   type Character,
   type CharacterItem,
+  type CounterItem,
   type Item,
   type RoundTableItem,
   type ShelfItem,
   type Shell,
+  type StoolItem,
+  type TableItem,
   type WindowItem,
   findById,
 } from "./schema";
@@ -16,6 +19,9 @@ import { type Vec3, add, directionOf, scale, sideOf } from "./vec";
 const WINDOW_FRAME_COLOR = "#4c5560";
 const SHELF_BACK_COLOR = "#5d4c3d";
 const TABLE_LEG_COLOR = "#5b4028";
+const STOOL_LEG_COLOR = "#b9bec6";
+/** カウンターの本体の奥行きが、天板の奥行きに占める割合。残りが客席側の膝の入る空き */
+const COUNTER_BODY_RATIO = 0.55;
 
 const up = (y: number): Vec3 => [0, y, 0];
 
@@ -105,6 +111,34 @@ function buildRoundTable(mesh: MeshBuilder, { at, radius, height, color }: Round
   }
 }
 
+function buildTable(mesh: MeshBuilder, { at, size: [width, height, depth], color, yaw }: TableItem): void {
+  const legHeight = height - 0.04;
+  mesh.box(add(at, up(legHeight)), [width, 0.04, depth], color, yaw);
+  for (const i of [-1, 1]) {
+    for (const k of [-1, 1]) {
+      const aside = scale(sideOf(yaw), i * (width / 2 - 0.05));
+      const ahead = scale(directionOf(yaw), k * (depth / 2 - 0.05));
+      mesh.box(add(at, add(aside, ahead)), [0.05, legHeight, 0.05], TABLE_LEG_COLOR, yaw);
+    }
+  }
+}
+
+function buildCounter(mesh: MeshBuilder, { at, size: [width, height, depth], color, yaw }: CounterItem): void {
+  const bodyHeight = height - 0.05;
+  const bodyDepth = depth * COUNTER_BODY_RATIO;
+  // 本体は、天板の店員側の端にそろえる
+  const body = add(at, scale(directionOf(yaw), (bodyDepth - depth) / 2));
+  mesh.box(body, [width, bodyHeight, bodyDepth], color, yaw);
+  mesh.box(add(at, up(bodyHeight)), [width, 0.05, depth], color, yaw);
+}
+
+function buildStool(mesh: MeshBuilder, { at, seat, color }: StoolItem): void {
+  const cushion = add(at, up(seat - 0.06));
+  mesh.tube(cushion, add(at, up(seat)), 0.18, 0.18, color);
+  mesh.tube(add(at, up(0.03)), cushion, 0.035, 0.035, STOOL_LEG_COLOR);
+  mesh.tube(at, add(at, up(0.03)), 0.2, 0.2, STOOL_LEG_COLOR);
+}
+
 function buildChair(mesh: MeshBuilder, { at, seat, color, yaw }: ChairItem): void {
   const forward = directionOf(yaw);
   const side = sideOf(yaw);
@@ -161,8 +195,14 @@ export function buildItem(
       return buildShelf(mesh, item);
     case "round_table":
       return buildRoundTable(mesh, item);
+    case "table":
+      return buildTable(mesh, item);
+    case "counter":
+      return buildCounter(mesh, item);
     case "chair":
       return buildChair(mesh, item);
+    case "stool":
+      return buildStool(mesh, item);
     case "character":
       return buildCharacter(mesh, item, characters);
   }

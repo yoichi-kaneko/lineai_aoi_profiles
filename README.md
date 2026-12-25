@@ -94,6 +94,12 @@ base64 -i gcp-oauth.keys.json | tr -d '\n'    # macOS
 
 Google OAuth を使う場合、キーファイルだけでは動きません。**`tokens.json` も必要**です。`src/google_calendar/auth.ts`（および `src/google_drive/auth.ts`）はブラウザでの同意と `localhost` へのリダイレクトを前提とするため、クラウドセッションでは実行できません。ローカルで認証を済ませ、できた `tokens.json` の中身を `GOOGLE_OAUTH_TOKENS_JSON` に渡してください。リフレッシュしたアクセストークンをファイルへ書き戻す処理は無いため、コンテナが毎回作り直されても `refresh_token` があれば動きます。逆に `refresh_token` が失効した場合はクラウド側で復旧できず、ローカルで再認証してから環境変数を貼り直す必要があります（OAuth 同意画面が「テスト」ステータスのままだと `refresh_token` は7日で失効します）。
 
+認証で要求する権限は、`src/util/google_oauth.ts` の `GOOGLE_OAUTH_SCOPES` で定めています（カレンダーの予定と Drive の、どちらも読み取り専用）。**権限を狭めたときは、再認証だけでは足りません。** 再認証しても、以前の広い権限の `refresh_token` は有効なまま残るためです。次の順で切り替えてください。
+
+1. Google アカウントの[サードパーティ製のアプリとサービス](https://myaccount.google.com/connections)で、このアプリの接続を削除する。同じ Google Cloud プロジェクトで発行したトークンがすべて無効になるため、手順3が終わるまで、カレンダーと Drive を読む処理は失敗する。碧衣の定期実行の時間を避けて行う
+2. ローカルで `pnpm exec tsx src/google_calendar/auth.ts` を実行して再認証し、最後に表示される「スコープ」が読み取り専用の2つだけであることを確かめる
+3. できた `tokens.json` を EC2 へ配置し、クラウドセッションを使う場合は `GOOGLE_OAUTH_TOKENS_JSON` も貼り直す
+
 資格情報を環境変数に置くと、そのセッションで動くすべてのコマンドから読める状態になります。Firebase のサービスアカウントは必要最小限の権限に絞り、漏洩が疑われる場合は鍵の再発行（GCP コンソール）や OAuth の取り消し（Google アカウントのセキュリティ設定）を行ってください。
 
 ### スキル実行時の注意

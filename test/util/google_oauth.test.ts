@@ -3,11 +3,21 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_REDIRECT_URI,
   extractOAuthCredentials,
+  GOOGLE_OAUTH_SCOPES,
   parseLocalRedirectListener,
   resolveGoogleSkillsTokenPath,
 } from "../../src/util/google_oauth.js";
 
 describe("util/google_oauth", () => {
+  describe("GOOGLE_OAUTH_SCOPES", () => {
+    it("Calendar と Drive の読み取り専用スコープだけを要求する", () => {
+      expect(GOOGLE_OAUTH_SCOPES).toEqual([
+        "https://www.googleapis.com/auth/calendar.events.readonly",
+        "https://www.googleapis.com/auth/drive.readonly",
+      ]);
+    });
+  });
+
   describe("extractOAuthCredentials", () => {
     it("installed 形式から client_id / client_secret / redirect_uri を取り出す", () => {
       expect(

@@ -36,8 +36,8 @@ pnpm exec tsx src/google_drive/auth.ts
 ```
 
 表示された URL をブラウザで開いて Google アカウントを認証すると、
-`~/.config/google-skills/tokens.json` に Calendar + Drive 両スコープの
-トークンが保存されます。`GOOGLE_SKILLS_TOKEN_PATH` 環境変数でパスを変更できます。
+`~/.config/google-skills/tokens.json` に Calendar（予定）+ Drive の
+読み取り専用スコープのトークンが保存されます。`GOOGLE_SKILLS_TOKEN_PATH` 環境変数でパスを変更できます。
 
 この認証はブラウザでの同意と `localhost` へのリダイレクトを必要とするため、
 クラウドセッションでは実行できません。ローカルで認証を済ませ、できた

@@ -1,7 +1,7 @@
 /**
  * OAuth 再認証スクリプト
  *
- * Calendar + Drive の両スコープで認証し、
+ * Calendar（予定）+ Drive の読み取り専用スコープで認証し、
  * google-skills と共有の tokens.json に保存します。
  *
  * 使用方法:
@@ -21,6 +21,7 @@ import http from "http";
 import { OAuth2Client } from "google-auth-library";
 import {
   getGoogleSkillsTokenPath,
+  GOOGLE_OAUTH_SCOPES,
   loadGoogleOAuthCredentials,
   OAUTH_TOKENS_JSON_ENV,
   parseLocalRedirectListener,
@@ -30,11 +31,6 @@ import {
 // src/google_calendar/ -> src/ -> project root
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 dotenv.config({ path: resolve(__dirname, "../../.env"), quiet: true });
-
-const SCOPES = [
-  "https://www.googleapis.com/auth/calendar",
-  "https://www.googleapis.com/auth/drive.readonly",
-];
 
 function loadExistingTokens(tokenPath: string): Record<string, any> {
   try {
@@ -57,7 +53,7 @@ async function main() {
 
   const authUrl = oauth2Client.generateAuthUrl({
     access_type: "offline",
-    scope: SCOPES,
+    scope: GOOGLE_OAUTH_SCOPES,
     prompt: "consent", // refresh_token を確実に取得するために強制
   });
 
@@ -65,7 +61,7 @@ async function main() {
   console.log("Google OAuth 認証");
   console.log("─".repeat(60));
   console.log("付与するスコープ:");
-  SCOPES.forEach((s) => console.log(`  - ${s}`));
+  GOOGLE_OAUTH_SCOPES.forEach((s) => console.log(`  - ${s}`));
   console.log();
   console.log("以下の URL をブラウザで開いて認証してください:");
   console.log();

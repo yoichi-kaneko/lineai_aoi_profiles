@@ -14,6 +14,17 @@ export interface OAuthCredentials {
 /** キーファイルに redirect_uris が無い場合に使うコールバック（auth.ts の待ち受け先） */
 export const DEFAULT_REDIRECT_URI = "http://localhost:3000/oauth2callback";
 
+/**
+ * 認証時に要求する権限。Calendar と Drive は同じ tokens.json を使うため、
+ * どちらの auth.ts から認証しても同じ権限になるよう、ここで一元管理する。
+ *
+ * 予定の取得とファイルのダウンロードしか行わないため、読み取り専用に限る。
+ */
+export const GOOGLE_OAUTH_SCOPES = [
+  "https://www.googleapis.com/auth/calendar.events.readonly",
+  "https://www.googleapis.com/auth/drive.readonly",
+];
+
 /** 資格情報の中身を直接渡すための環境変数（クラウドセッション用） */
 export const OAUTH_CREDENTIALS_JSON_ENV = "GOOGLE_OAUTH_CREDENTIALS_JSON";
 

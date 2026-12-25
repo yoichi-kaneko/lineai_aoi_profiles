@@ -77,7 +77,7 @@ test/
 ├── util/
 │   ├── credentials.test.ts    # 資格情報の取得元の決定（中身の環境変数 / パス）・JSON と base64 の解釈
 │   ├── download_image.test.ts # 保存ファイル名決定
-│   ├── google_oauth.test.ts   # OAuth キーファイルの項目抽出・tokens.json のパス解決
+│   ├── google_oauth.test.ts   # OAuth キーファイルの項目抽出・tokens.json のパス解決・要求する権限
 │   └── random_choice.test.ts  # 重み付き抽選
 └── yamap/
     ├── format.test.ts          # 共通整形・ラベル境界

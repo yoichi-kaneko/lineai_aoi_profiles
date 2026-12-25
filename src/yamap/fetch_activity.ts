@@ -269,7 +269,11 @@ function checkpointName(checkpoint: YamapActivityCheckpoint): string {
   return checkpoint.landmark?.name?.trim() || "地点名不明";
 }
 
-/** 山頂の地点かどうかを判定する。isSummit があればそれを正とし、無ければ地点種別で見分ける */
+/**
+ * 山頂の地点かどうかを判定する。
+ * isSummit が真偽値ならそれを正とし、無い場合と型が違って読み取れない場合は地点種別で見分ける
+ * （読み取れない値を「山頂でない」とみなすと、登頂した山が気づかれないまま抜けるため）。
+ */
 function isSummitLandmark(landmark: YamapLandmark): boolean {
   return landmark.isSummit ?? landmark.landmarkTypeId === SUMMIT_LANDMARK_TYPE_ID;
 }

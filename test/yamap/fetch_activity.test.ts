@@ -335,6 +335,20 @@ describe("buildReport（欠損値の扱い）", () => {
     expect(report).toContain("登頂した山: 山頂の地点\n");
   });
 
+  it("isSummit が真偽値でなければ読み取れない値とみなし、地点種別で判定する", () => {
+    const report = build({
+      activity: {
+        title: "isSummitの型違い",
+        checkpoints: [
+          { enteredAt: BASE, leftAt: BASE, landmark: { name: "登山口", isSummit: "true", landmarkTypeId: 18 } },
+          { enteredAt: BASE, leftAt: BASE, landmark: { name: "山頂の地点", isSummit: "false", landmarkTypeId: 19 } },
+        ],
+      },
+    });
+
+    expect(report).toContain("登頂した山: 山頂の地点\n");
+  });
+
   it("地点種別が数値でなければ山頂とみなさず、レポートは出す", () => {
     const report = build({
       activity: {

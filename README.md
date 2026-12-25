@@ -193,7 +193,6 @@ lineai_aoi_profiles/
 │   ├── cloudinary/        # Cloudinary 画像・音声アップロード
 │   ├── codex/             # Codex CLI による生成物レビュー（画像プロンプト・SNS本文）
 │   ├── firebase/          # Firebase / Firestore アクセス
-│   ├── gemini/            # Google Gemini 画像生成
 │   ├── geo/               # 点描画で描く座標の選択・集約（ローカル計算）
 │   ├── google_calendar/   # Google Calendar 予定取得・OAuth認証
 │   ├── google_drive/      # Google Drive ファイルダウンロード・OAuth認証
@@ -443,17 +442,6 @@ lineai_aoi_profiles/
 | サービスURL | https://aws.amazon.com/systems-manager/ |
 | 実装 | `functions/src/lib/execEc2Command.ts` |
 | デプロイ関連 | `functions/deploy.sh` と `functions/README.md` に環境変数・Secrets・デプロイ手順を記載 |
-
-### Google Gemini API
-
-| 項目 | 内容 |
-|------|------|
-| サービス名 | Google Gemini API |
-| 役割 | 碧衣のキャラクターに合わせた画像を生成する |
-| サービスURL | https://ai.google.dev/ |
-| スキル | `generate_gemini_image` → [SKILL.md](.claude/skills/generate_gemini_image/SKILL.md) |
-
-備考: 現在 `generate_gemini_image` は非推奨です（原則 `generate_gpt_image` を使用）。
 
 ### OpenAI ChatGPT API
 

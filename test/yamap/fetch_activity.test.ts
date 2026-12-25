@@ -260,6 +260,33 @@ describe("buildReport（1泊2日: 悪沢岳・赤石岳）", () => {
   });
 });
 
+describe("buildReport（地点種別だけを持つ記録: 寧比曽岳）", () => {
+  // チェックポイントの landmark に isSummit / altitude が無く、landmarkTypeId だけがある記録
+  const report = reportOf("nebisodake_day_trip");
+
+  it("山頂の地点種別から登頂した山を求める", () => {
+    expect(report["活動データ"]).toBe(
+      [
+        "タイム: 3時間1分",
+        "距離: 12.5km",
+        "のぼり: 726m",
+        "くだり: 724m",
+        "コース定数: 21 (ふつう)",
+        "標準タイム: 5時間36分",
+        "平均ペース: 186% (速い)",
+        "登頂した山: 寧比曽岳",
+      ].join("\n"),
+    );
+  });
+
+  it("標高が無いチェックポイントは地点名までを出す", () => {
+    const lines = report["チェックポイント"].split("\n");
+
+    expect(lines).toHaveLength(10); // 見出し1行 + チェックポイント9件
+    expect(lines).toContain("12:47-12:54 寧比曽岳");
+  });
+});
+
 describe("buildReport（欠損値の扱い）", () => {
   /** 2026-07-11 08:00 JST */
   const BASE = 1783724400;
@@ -291,6 +318,46 @@ describe("buildReport（欠損値の扱い）", () => {
       },
     });
 
+    expect(report).not.toContain("登頂した山");
+  });
+
+  it("isSummit があれば地点種別より優先する", () => {
+    const report = build({
+      activity: {
+        title: "両方の印を持つ記録",
+        checkpoints: [
+          { enteredAt: BASE, leftAt: BASE, landmark: { name: "山頂でない地点", isSummit: false, landmarkTypeId: 19 } },
+          { enteredAt: BASE, leftAt: BASE, landmark: { name: "山頂の地点", isSummit: true, landmarkTypeId: 10 } },
+        ],
+      },
+    });
+
+    expect(report).toContain("登頂した山: 山頂の地点\n");
+  });
+
+  it("isSummit が真偽値でなければ読み取れない値とみなし、地点種別で判定する", () => {
+    const report = build({
+      activity: {
+        title: "isSummitの型違い",
+        checkpoints: [
+          { enteredAt: BASE, leftAt: BASE, landmark: { name: "登山口", isSummit: "true", landmarkTypeId: 18 } },
+          { enteredAt: BASE, leftAt: BASE, landmark: { name: "山頂の地点", isSummit: "false", landmarkTypeId: 19 } },
+        ],
+      },
+    });
+
+    expect(report).toContain("登頂した山: 山頂の地点\n");
+  });
+
+  it("地点種別が数値でなければ山頂とみなさず、レポートは出す", () => {
+    const report = build({
+      activity: {
+        title: "地点種別の型違い",
+        checkpoints: [{ enteredAt: BASE, leftAt: BASE, landmark: { name: "型違いの地点", landmarkTypeId: "19" } }],
+      },
+    });
+
+    expect(report).toContain("08:00-08:00 型違いの地点");
     expect(report).not.toContain("登頂した山");
   });
 

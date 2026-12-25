@@ -67,14 +67,21 @@ describe("人形", () => {
   });
 
   it("正座の膝は低い座卓の天板の下に収まり、膝を立てて座ると収まらない", () => {
-    // 座敷の見本の座卓。天板の下面は、座る面から 0.29m の高さにある
-    const underTable = 0.29;
+    const furniture = (name: string): Triangle[] =>
+      buildItems(rooms.izakaya_zashiki.items.filter((item) => item.name === name), characters);
+    const table = furniture("手前の座卓");
+    // 天板の上面に接する面だけを残すと、いちばん低い点が天板の下面になる
+    const tabletop = table.filter(({ points }) => points.some((point) => point[1] === top(table)));
+    // 座布団に座るため、膝の入る高さは座布団の厚みぶん狭くなる
+    const kneeRoom = bottom(tabletop) - top(furniture("奥側の座布団"));
+    expect(kneeRoom).toBeCloseTo(0.25);
+
     const knees = (pose: string) =>
       place("aoi", pose, { hands: [[-0.2, 0.6, 0], [0.2, 0.6, 0]] }).filter(({ points }) =>
         points.every((point) => point[2] > 0.25),
       );
-    expect(top(knees("sit_seiza"))).toBeLessThan(underTable);
-    expect(top(knees("sit_floor"))).toBeGreaterThan(underTable);
+    expect(top(knees("sit_seiza"))).toBeLessThan(kneeRoom);
+    expect(top(knees("sit_floor"))).toBeGreaterThan(kneeRoom);
   });
 
   it("yaw が 0 のとき手前を向き、右手は画面の左側に来る", () => {

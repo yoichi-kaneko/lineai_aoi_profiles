@@ -42,6 +42,14 @@ describe("table", () => {
     expectBounds(build(table), [[0.4, 1.6], [0.35, 0.68], [-2.4, -1.6]]);
     expectBounds(build({ ...table, yaw: 90 }), [[0.6, 1.4], [0.35, 0.68], [-2.6, -1.4]]);
   });
+
+  it("下限の大きさでも寸法からはみ出さず、それより小さい値は拒否する", () => {
+    const smallest = build({ ...table, size: [0.1, 0.1, 0.1] });
+    expectBounds(smallest, [[0.95, 1.05], [0.35, 0.45], [-2.05, -1.95]]);
+    for (const size of [[0.05, 0.33, 0.8], [1.2, 0.02, 0.8], [1.2, 0.33, 0.05]]) {
+      expect(() => build({ ...table, size })).toThrow(/items\[0\]\.size\[\d\]: 0\.1〜100/);
+    }
+  });
 });
 
 /** 天板を除いた、床に届く部分 */
@@ -64,12 +72,23 @@ describe("counter", () => {
     expect(range(standingOnFloor(right), 0)[0]).toBeCloseTo(-0.3);
     expect(range(standingOnFloor(right), 0)[1]).toBeLessThan(0.1);
   });
+
+  it("下限の高さでも床の下へ張り出さず、それより低い値は拒否する", () => {
+    expect(range(build({ ...counter, size: [2, 0.1, 0.6] }), 1)).toEqual([0, 0.1]);
+    expect(() => build({ ...counter, size: [2, 0.02, 0.6] })).toThrow(/size\[1\]: 0\.1〜100/);
+  });
 });
 
 describe("stool", () => {
+  const stool = { type: "stool", at: [0, 0, -1], seat: 0.75, color: COLOR };
+
   it("座面の上面が seat の高さになる", () => {
-    const stool = { type: "stool", at: [0, 0, -1], seat: 0.75, color: COLOR };
     expect(range(build(stool), 1)).toEqual([0, 0.75]);
     expect(() => build({ ...stool, yaw: 90 })).toThrow(/items\[0\]\.yaw: 使えない項目/);
+  });
+
+  it("下限の高さでも床の下へ張り出さず、それより低い値は拒否する", () => {
+    expect(range(build({ ...stool, seat: 0.1 }), 1)).toEqual([0, 0.1]);
+    expect(() => build({ ...stool, seat: 0.08 })).toThrow(/items\[0\]\.seat: 0\.1〜100/);
   });
 });

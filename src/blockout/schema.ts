@@ -183,6 +183,11 @@ const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 /** 寸法の上限（m）。桁の打ち間違いで描画が終わらなくなるのを防ぐ */
 const MAX_LENGTH = 100;
+/**
+ * テーブル・カウンター・スツールの寸法の下限（m）。天板・座面・脚の太さは決まっているため、
+ * これより小さいと、床の下や天板の外へはみ出す
+ */
+const MIN_FURNITURE_LENGTH = 0.1;
 const MAX_DIVISIONS = 50;
 
 type Fields = Record<string, unknown>;
@@ -261,6 +266,10 @@ function readLength(value: unknown, path: string): number {
   return number;
 }
 
+function readFurnitureLength(value: unknown, path: string): number {
+  return readNumber(value, path, MIN_FURNITURE_LENGTH);
+}
+
 function readCount(value: unknown, path: string): number {
   const number = readNumber(value, path, 1, MAX_DIVISIONS);
   if (!Number.isInteger(number)) fail(path, `整数で指定してください（${number}）`);
@@ -283,9 +292,9 @@ function readPoint(value: unknown, path: string): Vec3 {
   return [readNumber(x, `${path}[0]`), readNumber(y, `${path}[1]`), readNumber(z, `${path}[2]`)];
 }
 
-function readSize(value: unknown, path: string): Vec3 {
+function readSize(value: unknown, path: string, read = readLength): Vec3 {
   const [x, y, z] = readTuple(value, path, 3);
-  return [readLength(x, `${path}[0]`), readLength(y, `${path}[1]`), readLength(z, `${path}[2]`)];
+  return [read(x, `${path}[0]`), read(y, `${path}[1]`), read(z, `${path}[2]`)];
 }
 
 function readChoice<T extends string>(value: unknown, path: string, choices: readonly T[]): T {
@@ -400,7 +409,7 @@ const ITEM_READERS: {
   table: {
     keys: ["size", "color", "yaw"],
     read: (f, path) => ({
-      size: readSize(f.size, `${path}.size`),
+      size: readSize(f.size, `${path}.size`, readFurnitureLength),
       color: readColor(f.color, `${path}.color`),
       yaw: readYaw(f.yaw, `${path}.yaw`),
     }),
@@ -408,7 +417,7 @@ const ITEM_READERS: {
   counter: {
     keys: ["size", "color", "yaw"],
     read: (f, path) => ({
-      size: readSize(f.size, `${path}.size`),
+      size: readSize(f.size, `${path}.size`, readFurnitureLength),
       color: readColor(f.color, `${path}.color`),
       yaw: readYaw(f.yaw, `${path}.yaw`),
     }),
@@ -424,7 +433,7 @@ const ITEM_READERS: {
   stool: {
     keys: ["seat", "color"],
     read: (f, path) => ({
-      seat: readLength(f.seat, `${path}.seat`),
+      seat: readFurnitureLength(f.seat, `${path}.seat`),
       color: readColor(f.color, `${path}.color`),
     }),
   },

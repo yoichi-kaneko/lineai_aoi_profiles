@@ -107,7 +107,9 @@ run_claude() {
   local trigger="$1"
   local effort="$2"
   local tmo="$3"
-  timeout "$tmo" "$CLAUDE_BIN" \
+  # この試行を打ち切る時刻（epoch 秒）を渡す。送信後に行う画像の評価（src/codex/review.ts）が、
+  # 残り時間の足りないときに評価を省くために使う
+  AOI_RUN_DEADLINE_EPOCH_SEC="$(($(date +%s) + tmo))" timeout "$tmo" "$CLAUDE_BIN" \
     -p "$trigger" \
     --effort "$effort" \
     --allowed-tools "$ALLOWED_TOOLS_STR" \

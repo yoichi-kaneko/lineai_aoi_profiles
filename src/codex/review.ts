@@ -5,7 +5,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readdirSync,
+  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -64,8 +64,11 @@ const DEFAULT_OUTPUT_PATH = "tmp/codex_review_result.md";
  * これにより cwd を辿って AGENTS.md やソースを読みに行く動きも起こらない。
  * 依頼文側の「ファイルを読まない」指示、および下の buildChildEnv による環境変数の
  * 絞り込みと合わせた多層の防御とする。
+ *
+ * 実行ごとに別のディレクトリを作り、終わったら消す。別のチェックアウトの実行と重なったときに
+ * 添付画像や結果が入れ替わり、別の画像への評価を受け取ることがないようにするため。
  */
-const SCRATCH_DIR_NAME = "aoi_codex_review";
+const SCRATCH_DIR_PREFIX = "aoi_codex_review-";
 /** codex が最終メッセージを書き出すファイル名（作業ディレクトリ内の相対名） */
 const SCRATCH_OUTPUT_NAME = "codex_review_output.md";
 /**
@@ -138,6 +141,13 @@ const DEFAULT_TIMEOUT_SEC = 240;
  * モード全体のやり直しで二重送信になるおそれがあるため、レビューより短く打ち切る。
  */
 const DEFAULT_IMAGE_TIMEOUT_SEC = 180;
+/**
+ * runner（send_daily_line.sh）が、その試行を打ち切る時刻（epoch 秒）を渡す環境変数。
+ * 対話起動では渡されない。
+ */
+const RUN_DEADLINE_ENV = "AOI_RUN_DEADLINE_EPOCH_SEC";
+/** 画像の評価のあと、結果を読んで画像生成ログへ記録するために残しておく時間（ミリ秒） */
+const IMAGE_LOG_RESERVE_MS = 120_000;
 /**
  * `setTimeout` に渡せる遅延の上限（秒）。
  * Node.js のタイマーは符号付き 32bit 整数（最大 2147483647 ms）のため、
@@ -456,12 +466,32 @@ export function resolveImageFile(
   return realPath;
 }
 
-/** 作業ディレクトリに残っている添付画像の写しを消す（前回の画像を見せないため） */
-function removeScratchImages(scratchDirFullPath: string): void {
-  for (const name of readdirSync(scratchDirFullPath)) {
-    if (name.startsWith(`${SCRATCH_IMAGE_BASENAME}.`)) {
-      rmSync(path.join(scratchDirFullPath, name), { force: true });
-    }
+/**
+ * 画像の評価と、そのあとの記録を、runner の制限時間までに終えられるかを判定する。
+ *
+ * 評価は LINE への送信後に行うため、ここで制限時間を超えると、モード全体のやり直しで
+ * 同じ報告が二重に届いたり、画像生成ログが残らなかったりする。足りなければ評価を省く。
+ * 打ち切り時刻が渡されていない（対話起動）、または読めない値のときは、評価してよいとする。
+ */
+export function hasTimeForImageReview(
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number,
+  nowMs: number,
+): boolean {
+  const raw = (env[RUN_DEADLINE_ENV] ?? "").trim();
+  if (!/^[1-9]\d*$/.test(raw)) return true;
+  return Number(raw) * 1000 - nowMs >= timeoutMs + IMAGE_LOG_RESERVE_MS;
+}
+
+/** 作業ディレクトリを消す。消せなくても、受け取った結果を失わないよう処理は続ける */
+function removeScratchDir(scratchDirFullPath: string): void {
+  try {
+    rmSync(scratchDirFullPath, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) {
+    console.error(
+      "codex の作業ディレクトリを削除できませんでした:",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }
 
@@ -636,6 +666,17 @@ async function main() {
     return;
   }
 
+  if (
+    target === "image" &&
+    !hasTimeForImageReview(process.env, config.timeoutMs, Date.now())
+  ) {
+    report(
+      "skipped",
+      `モードの制限時間までの残りが少ないため、${subject}を実行しませんでした。${fallback}`,
+    );
+    return;
+  }
+
   let inputFullPath: string;
   let outputFullPath: string;
   let image: { sourcePath: string; scratchName: string } | undefined;
@@ -682,21 +723,27 @@ async function main() {
     return;
   }
 
-  const scratchDirFullPath = path.join(os.tmpdir(), SCRATCH_DIR_NAME);
-  mkdirSync(scratchDirFullPath, { recursive: true });
-  const scratchOutputFullPath = path.join(scratchDirFullPath, SCRATCH_OUTPUT_NAME);
-  // 前回の結果を読んでしまわないよう、実行前に必ず消しておく
-  rmSync(scratchOutputFullPath, { force: true });
-  removeScratchImages(scratchDirFullPath);
-  if (image) {
-    copyFileSync(image.sourcePath, path.join(scratchDirFullPath, image.scratchName));
-  }
-
   let result: RunResult;
+  let hasOutput = false;
+  const scratchDirFullPath = mkdtempSync(path.join(os.tmpdir(), SCRATCH_DIR_PREFIX));
   try {
+    if (image) {
+      copyFileSync(image.sourcePath, path.join(scratchDirFullPath, image.scratchName));
+    }
     result = await runCodex(requestText, scratchDirFullPath, config, image?.scratchName);
+
+    const scratchOutputFullPath = path.join(scratchDirFullPath, SCRATCH_OUTPUT_NAME);
+    if (
+      result.status === "ok" &&
+      existsSync(scratchOutputFullPath) &&
+      statSync(scratchOutputFullPath).size > 0
+    ) {
+      mkdirSync(path.dirname(outputFullPath), { recursive: true });
+      copyFileSync(scratchOutputFullPath, outputFullPath);
+      hasOutput = true;
+    }
   } finally {
-    removeScratchImages(scratchDirFullPath);
+    removeScratchDir(scratchDirFullPath);
   }
 
   if (result.status === "timeout") {
@@ -721,7 +768,7 @@ async function main() {
     return;
   }
 
-  if (!existsSync(scratchOutputFullPath) || statSync(scratchOutputFullPath).size === 0) {
+  if (!hasOutput) {
     report(
       "error",
       `codex は結果を出力しませんでした。${fallback}`,
@@ -729,9 +776,6 @@ async function main() {
     );
     return;
   }
-
-  mkdirSync(path.dirname(outputFullPath), { recursive: true });
-  copyFileSync(scratchOutputFullPath, outputFullPath);
 
   report(
     "ok",

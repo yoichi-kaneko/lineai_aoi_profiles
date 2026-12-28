@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +15,7 @@ import {
   buildCodexArgs,
   buildScratchImageName,
   formatStderrForReport,
+  hasTimeForImageReview,
   parseArgs,
   resolveConfig,
   resolveImageFile,
@@ -247,7 +255,9 @@ describe("codex/review", () => {
     });
 
     it("tmp/ 配下の画像を受け取る", () => {
-      expect(resolveImageFile("tmp/a.png", tmpDir, baseDir)).toMatch(/tmp\/a\.png$/);
+      expect(resolveImageFile("tmp/a.png", tmpDir, baseDir)).toBe(
+        realpathSync(join(tmpDir, "a.png")),
+      );
     });
 
     it("存在しない画像・空の画像・ディレクトリを拒否する", () => {
@@ -261,11 +271,47 @@ describe("codex/review", () => {
       }
     });
 
-    it("tmp/ の外の画像を、シンボリックリンク経由も含めて拒否する", () => {
+    it("tmp/ の外の画像を拒否する", () => {
       writeFileSync(join(baseDir, "outside.png"), "image");
-      symlinkSync(join(baseDir, "outside.png"), join(tmpDir, "link.png"));
-      for (const file of ["outside.png", "tmp/../outside.png", "tmp/link.png"]) {
+      for (const file of ["outside.png", "tmp/../outside.png"]) {
         expect(() => resolveImageFile(file, tmpDir, baseDir)).toThrow("tmp/ 配下");
+      }
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "シンボリックリンクで tmp/ の外を指す画像を拒否する",
+      () => {
+        writeFileSync(join(baseDir, "outside.png"), "image");
+        symlinkSync(join(baseDir, "outside.png"), join(tmpDir, "link.png"));
+        expect(() => resolveImageFile("tmp/link.png", tmpDir, baseDir)).toThrow(
+          "tmp/ 配下",
+        );
+      },
+    );
+  });
+
+  describe("hasTimeForImageReview", () => {
+    const nowMs = 1_800_000_000_000;
+    const deadlineIn = (sec: number) => ({
+      AOI_RUN_DEADLINE_EPOCH_SEC: String(nowMs / 1000 + sec),
+    });
+
+    it("評価の打ち切り時間と記録の時間（120秒）が残っていれば評価する", () => {
+      expect(hasTimeForImageReview(deadlineIn(300), 180_000, nowMs)).toBe(true);
+      expect(hasTimeForImageReview(deadlineIn(299), 180_000, nowMs)).toBe(false);
+      expect(hasTimeForImageReview(deadlineIn(-10), 180_000, nowMs)).toBe(false);
+    });
+
+    it("打ち切り時刻が無い・読めないときは評価する", () => {
+      expect(hasTimeForImageReview({}, 180_000, nowMs)).toBe(true);
+      for (const value of ["", "abc", "0", "-1"]) {
+        expect(
+          hasTimeForImageReview(
+            { AOI_RUN_DEADLINE_EPOCH_SEC: value },
+            180_000,
+            nowMs,
+          ),
+        ).toBe(true);
       }
     });
   });

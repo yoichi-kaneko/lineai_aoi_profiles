@@ -28,6 +28,7 @@
   "scene_category": "home",
   "time_of_day": "night",
   "companions": ["ruri"],
+  "companions_draw": { "ruri": "ruri", "friend": "none" },
   "codex_review": "applied",
   "codex_findings": [
     { "aspect": "space_layers", "summary": "手前と奥に置く要素の書き分けが無く、人物が背景に貼り付いて見える", "adopted": true },
@@ -52,6 +53,8 @@
 | `scene_category` | 情景カテゴリ | `home`（自宅・自室） / `outing`（街・外出） / `hike`（山行・自然） / `other` |
 | `time_of_day` | 時間帯 | `dawn`（暁） / `morning`（朝） / `day`（昼） / `evening`（夕） / `night`（夜） / `late_night`（深夜） |
 | `companions` | ルリ／デジタル上の友人（蛍・漆）の登場有無（配列。いなければ `[]`）。ガイドライン セクション6・7の `random_choice` 2本の結果を配列へ正規化して記録する | `[]` / `["ruri"]` / `["hotaru"]` / `["urushi"]` / `["ruri","hotaru"]` / `["ruri","urushi"]` |
+| `companions_draw` | （**任意**・ルリ／友人の抽選を1本以上引いた場合のみ）抽選で引いた結果そのもの。引かなかった抽選のキーは省略する（下記「ルリ・友人の抽選結果」参照） | `ruri`: `ruri` / `none`、`friend`: `hotaru` / `urushi` / `none` を値に持つオブジェクト（例：`{"ruri":"ruri","friend":"none"}`） |
+| `companions_reroll_reason` | （**任意**・抽選の結果と違う内容を描いた場合のみ）結果を変えた理由（1文） | 文字列 |
 | `codex_review` | プロンプトの外部レビュー（[codexレビュー](codex_review.md)）の結果。値の対応は同ドキュメントのセクション7を正とする | `applied`（指摘を反映） / `not_applied`（指摘はあったが全て不採用） / `no_findings`（指摘なし） / `skipped`（レビューが行われなかった） |
 | `codex_findings` | （**任意**・`codex_review` が `applied` / `not_applied` のときのみ）外部レビューで受けた指摘を、採否にかかわらず1件ずつ記録した配列。各要素の `aspect`（観点のキー）・`summary`（一般化した1文）・`adopted`（反映したか）・`reject_reason`（不採用のときのみ）の入れ方は [codexレビュー](codex_review.md) セクション7を正とする。`no_findings` / `skipped` のときは省略（空配列は入れない） | オブジェクトの配列。`aspect` は `space_layers` / `space_scale` / `space_cues` / `layout_camera` / `structure_reference` / `ambiguity`、`reject_reason` は `excluded` / `guideline_conflict` / `fact_change` / `other` |
 | `regenerated_reason` | （**任意**・生成画像の確認で再生成した場合のみ）再生成した理由を1文で書く。**破綻が起きた所作**と、**どの手・指にどんな破綻があったか**の両方を含める（例：「指先にルリを止まらせた左手で、指が関節と逆向きに曲がっていた」）。`cloudinary_url` などほかのキーは採用した画像の値を入れる。再生成しなかった場合は省略（空文字列は入れない） | 文字列 |
@@ -118,7 +121,7 @@
 
 ### 値の正規化について
 - `shot_size` / `camera_direction` は画像生成ガイドライン（[../../assets/image_guideline.md](../../assets/image_guideline.md) セクション8③）の語彙を `random_choice` で抽選します。ログには**上表の英語スネークケースの正規化値**で記録してください（例：「バストアップ（bust shot）」→ `bust_shot`、「斜め前（three-quarter view）」→ `three_quarter`）。柱C の偏り集計が値の表記揺れに影響されないようにするためです。
-- `companions` は2本の抽選（ルリ／友人）の結果を統合し、`ruri` → `["ruri"]`、`hotaru` → `["hotaru"]`、`urushi` → `["urushi"]`、`none` → `[]` と正規化します。canonical order は `ruri` → `hotaru` → `urushi` の順で、ルリと友人がともに登場する場合は `["ruri","hotaru"]` / `["ruri","urushi"]` となります。友人の抽選は蛍・漆・不在の三択を1回引く形のため、`["hotaru","urushi"]` は生じません。`none` という文字列は配列へ保存しないでください。
+- `companions` は2本の抽選（ルリ／友人）の結果を統合し、`ruri` → `["ruri"]`、`hotaru` → `["hotaru"]`、`urushi` → `["urushi"]`、`none` → `[]` と正規化します。canonical order は `ruri` → `hotaru` → `urushi` の順で、ルリと友人がともに登場する場合は `["ruri","hotaru"]` / `["ruri","urushi"]` となります。友人の抽選は蛍・漆・不在の三択を1回引く形のため、`["hotaru","urushi"]` は生じません。`none` という文字列は配列へ保存しないでください（不在を引いた事実は、下記の `companions_draw` に残します）。
 - どの選択肢にも当てはめにくい場合のみ、最も近いものを選ぶか、`scene_category` は `other` を使ってください。
 
 ### 構図軸の再抽選が発生した場合
@@ -146,10 +149,20 @@
   "scene_category": "outing",
   "time_of_day": "night",
   "companions": [],
+  "companions_draw": { "ruri": "none", "friend": "none" },
   "codex_review": "no_findings",
   "prompt_digest": "大塚のクラフトビアバーで、卓上のジョッキに手を添える碧衣。"
 }
 ```
+
+### ルリ・友人の抽選結果（`companions_draw`）
+`companions` に残るのは、実際に描いた登場キャラクターだけです。登場が少ないときに、抽選でたまたま出なかったのか、抽選を引いていない・結果を変えたのかを見分けられるよう、[画像生成ガイドライン](../../assets/image_guideline.md) セクション6・7の抽選で**引いた結果そのもの**を記録します。
+
+- キーは `ruri`（ルリの抽選）と `friend`（友人の抽選）の2つです。値には `random_choice` の出力の `selected` をそのまま入れ、不在の `none` も省かずに残します。
+- **引かなかった抽選のキーは省略**します。山行・自然シーンと帰灯モードでは `friend` を、依頼で登場・不在が指定された場合は指定された側を省きます。どちらも引かなかった場合は `companions_draw` ごと省略します。
+- **抽選を引き忘れた場合も省略し、値を推測で埋めないでください**。描いた内容に合わせて後から埋めると、抽選が行われなかった日を見つけられなくなります。
+- シーンと噛み合わないなどの理由で結果と違う内容を描いた場合は、`companions_draw` には**最初に引いた結果**を残し、`companions` に実際に描いた内容を、`companions_reroll_reason` に変えた理由を入れます。結果どおりに描いた場合は `companions_reroll_reason` を省略します（空文字列は入れません）。
+- 集計での扱いは [review_image_feedback](../skills/review_image_feedback/SKILL.md) のステップ3を正とします。
 
 ## モード別の値
 
@@ -164,6 +177,8 @@
 | `outfit` | 採用した衣装（`outfit_a`〜`outfit_e`） | 登山シーンが基本のため通常は `outfit_b` | 依頼の指定があればそれに従い、無ければ情景に合わせて選ぶ |
 | `scene_category` | 分析結果から判断（`home` / `outing` / `hike` / `other`） | 山行のため通常は `hike` | 依頼が求める情景から判断 |
 | `companions` | ルリ・友人（蛍・漆）の抽選結果を正規化した配列 | ルリの抽選結果のみ（友人は `scene_category` に関わらず抽選対象外。目標未達で山行以外の場面を描く場合も同じ。[画像生成ガイドライン](../../assets/image_guideline.md) セクション7-1）。`["ruri"]` または `[]` | 依頼に指定があればその内容、無ければ抽選結果を正規化した配列 |
+| `companions_draw` | ルリの抽選と、友人の抽選（山行・自然シーンでは引かないため `friend` を省略）の結果 | ルリの抽選の結果のみ（`friend` は省略） | 依頼で指定されなかった側の抽選の結果（どちらも引かなければ省略） |
+| `companions_reroll_reason` | 抽選の結果と違う内容を描いた場合のみ、その理由 | 同左 | 同左 |
 | `shot_size` / `camera_direction` | 抽選した構図軸の正規化値（値を変えた場合は前節「構図軸の再抽選が発生した場合」に従う） | 同左 | 同左（依頼に指定があればその値） |
 | `user_specified` | 省略 | 省略 | 依頼で指定された主題・素材の `subject` と、可変要素のキー名の配列（指定が無ければ省略） |
 | `codex_review` | [画像生成ガイドライン](../../assets/image_guideline.md) セクション3の共通手順3（プロンプトのレビュー）の結果 | 同左 | 同左 |

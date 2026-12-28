@@ -54,6 +54,7 @@ Bash ツールには実行時間の上限があり、超えたコマンドはバ
 | 処理 | 目安 |
 |---|---|
 | 画像生成（`generate_gpt_image`） | 5分 |
+| 動画生成（`src/gemini/generate_video.ts`） | 10分（上限。打ち切りはスクリプト自身が480秒で行う） |
 | codex レビュー（`review_with_codex`） | 10分（上限。打ち切りはスクリプト自身が、レビューは `CODEX_REVIEW_TIMEOUT_SEC`、生成した画像の評価は `CODEX_IMAGE_REVIEW_TIMEOUT_SEC` で行う） |
 | Firestore・各種API呼び出し | 既定のままで足りる |
 

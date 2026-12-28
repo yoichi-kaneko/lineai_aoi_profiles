@@ -22,7 +22,7 @@
 | **読み取り** | `get_*` / `download_*` / `fetch_*` | そのまま**1回だけ再試行**してよい（副作用がないため）。それでも駄目ならそのステップをスキップ |
 | **書き込み（Firestore）** | `put_firestore_doc` | **すぐに再実行しない**。書き込み時と**同じ `--collection`** で `get_firestore_docs` を呼び、対象の `date` / `type` / `description` を照合して**記録が無いことを確認できた場合に限り**1回だけやり直す。照合できない場合は再実行しない |
 | **書き込み（Todoist）** | `put_todoist_task` | **すぐに再実行しない**。`get_todoist_tasks` など Todoist 側の取得で同一タスクの有無を確認し、**無いことを確認できた場合に限り**1回だけやり直す。照合できない場合は再実行しない |
-| **送信** | `send_line_text` / `send_line_image` / `send_line_audio` / `post_twitter` | **再送しない**。届いたかどうかを確認する手段がなく、二重送信は未達より影響が大きいため |
+| **送信** | `send_line_text` / `send_line_image` / `send_line_video` / `send_line_audio` / `post_twitter` | **再送しない**。届いたかどうかを確認する手段がなく、二重送信は未達より影響が大きいため |
 
 **3. 送信がタイムアウトした場合の後始末**
 
@@ -31,7 +31,7 @@
 
 ### 送信結果の判定（LINE・SNS）
 
-`send_line_text` / `send_line_image` / `send_line_audio` / `post_twitter` の結果は、**宛先ごとに**次の4つのいずれかとして扱います。終了コードが0以外であることだけで失敗とは決めないでください。まず完了を確かめ（上の「タイムアウトの扱い」の1）、各 Skill が示す出力から宛先ごとに読み取ります。
+`send_line_text` / `send_line_image` / `send_line_video` / `send_line_audio` / `post_twitter` の結果は、**宛先ごとに**次の4つのいずれかとして扱います。終了コードが0以外であることだけで失敗とは決めないでください。まず完了を確かめ（上の「タイムアウトの扱い」の1）、各 Skill が示す出力から宛先ごとに読み取ります。
 
 | 結果 | 当たる場合 | 処理 | 後続への引き継ぎ |
 |---|---|---|---|

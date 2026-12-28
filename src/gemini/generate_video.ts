@@ -4,6 +4,7 @@ import path, { resolve } from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 import { resolveInputPath } from "../image/plot_locations";
+import { hasTimeLeft } from "../util/run_deadline";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PROJECT_ROOT = resolve(__dirname, "../../");
@@ -16,6 +17,8 @@ const DEFAULT_DURATION_SEC = 10;
 /** 生成の要求から保存までを打ち切る時間。Bash ツールの上限（600秒）の内側に収める */
 const DEFAULT_TIMEOUT_MS = 480_000;
 const FILE_POLL_INTERVAL_MS = 3_000;
+/** 生成のあと、アップロード・確認・本文・送信・引き継ぎの記録のために残しておく時間 */
+const DELIVERY_RESERVE_MS = 420_000;
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -76,6 +79,27 @@ export function describeApiError(error: unknown): string {
   }
 }
 
+/** 生成が打ち切りまで長引いても、便りを届け終えられるだけの時間が残っているか */
+export function hasTimeForVideo(env: NodeJS.ProcessEnv, nowMs: number): boolean {
+  return hasTimeLeft(env, DEFAULT_TIMEOUT_MS + DELIVERY_RESERVE_MS, nowMs);
+}
+
+/** 期限を過ぎたら待つのをやめる。SDK の取得とダウンロードは、応答が止まると終わらないため */
+async function withDeadline<T>(work: Promise<T>, deadline: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("動画の準備が時間内に終わりませんでした")),
+      Math.max(0, deadline - Date.now()),
+    );
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function generateVideo(options: GenerateVideoOptions): Promise<GenerateVideoResult> {
   const { prompt, imagePaths, outputPath } = options;
   if (imagePaths.length < 1 || imagePaths.length > 2) {
@@ -122,7 +146,7 @@ export async function generateVideo(options: GenerateVideoOptions): Promise<Gene
 
   const name = fileNameFromUri(uri);
   for (;;) {
-    const file = await ai.files.get({ name });
+    const file = await withDeadline(ai.files.get({ name }), deadline);
     if (file.state === "ACTIVE") break;
     if (file.state === "FAILED") throw new Error("動画の処理に失敗しました");
     if (Date.now() + FILE_POLL_INTERVAL_MS > deadline) {
@@ -132,7 +156,7 @@ export async function generateVideo(options: GenerateVideoOptions): Promise<Gene
   }
 
   mkdirSync(path.dirname(outputPath), { recursive: true });
-  await ai.files.download({ file: name, downloadPath: outputPath });
+  await withDeadline(ai.files.download({ file: name, downloadPath: outputPath }), deadline);
 
   return {
     savedPath: outputPath,
@@ -166,6 +190,11 @@ async function main() {
       "使用方法: pnpm exec tsx src/gemini/generate_video.ts <プロンプトファイルパス> <画像パス | 先頭の画像パス 末尾の画像パス>",
     );
     process.exit(1);
+  }
+
+  // 課金される前に確かめる
+  if (!hasTimeForVideo(process.env, Date.now())) {
+    throw new Error("モードの制限時間までの残りが少ないため、動画を生成しませんでした");
   }
 
   // 渡したファイルは外部へ送られるため、プロジェクトの外のファイルは受け付けない

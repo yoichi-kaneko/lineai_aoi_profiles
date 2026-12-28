@@ -15,6 +15,7 @@ import {
   describeApiError,
   fileNameFromUri,
   generateVideo,
+  hasTimeForVideo,
   imageMimeType,
   parseArgs,
 } from "../../src/gemini/generate_video";
@@ -76,6 +77,22 @@ describe("describeApiError", () => {
   it("Error でない値も文字列にする", () => {
     expect(describeApiError("失敗")).toBe("失敗");
     expect(describeApiError(null)).toBe("null");
+  });
+});
+
+describe("hasTimeForVideo", () => {
+  const nowMs = 1_800_000_000_000;
+  const deadlineIn = (sec: number) => ({
+    AOI_RUN_DEADLINE_EPOCH_SEC: String(nowMs / 1000 + sec),
+  });
+
+  it("生成の打ち切り（480秒）と、届け終えるまで（420秒）が残っていれば生成する", () => {
+    expect(hasTimeForVideo(deadlineIn(900), nowMs)).toBe(true);
+    expect(hasTimeForVideo(deadlineIn(899), nowMs)).toBe(false);
+  });
+
+  it("打ち切り時刻が無い（対話起動）ときは生成する", () => {
+    expect(hasTimeForVideo({}, nowMs)).toBe(true);
   });
 });
 
@@ -151,6 +168,11 @@ describe("generateVideo", () => {
     api.get.mockResolvedValue({ state: "PROCESSING" });
     await expect(generateVideo({ ...options, timeoutMs: 1_000 })).rejects.toThrow(/時間内/);
     expect(api.download).not.toHaveBeenCalled();
+  });
+
+  it.each(["get", "download"] as const)("%s の応答が止まっても、時間内に打ち切る", async (step) => {
+    api[step].mockReturnValue(new Promise(() => {}));
+    await expect(generateVideo({ ...options, timeoutMs: 100 })).rejects.toThrow(/時間内/);
   });
 
   it("キー・プロンプト・画像が揃わなければ、要求を送らない", async () => {

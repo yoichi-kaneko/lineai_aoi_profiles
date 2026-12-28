@@ -89,8 +89,8 @@ Firestore の `notes` ドキュメントの `type` フィールドの取りう�
 
 - **テキストのみ**送る場合（暁・望、および小夜で画像を生成しなかった場合）に、スキル **send_line_text** を呼び出します。
 - **message**: 各モードで作成したメッセージ本文のみ。
-- 画像や音声と一緒に送る場合は **`send_line_image` / `send_line_audio`** を各モード手順どおり使用し、本ステップは使わないでください。
-- 使用する `send_line_*` スキル（[send_line_text](.claude/skills/send_line_text/SKILL.md) / [send_line_image](.claude/skills/send_line_image/SKILL.md) / [send_line_audio](.claude/skills/send_line_audio/SKILL.md)）の SKILL.md に記載の手順（本文の保存先・送信失敗時の Firestore 退避を含む）に従ってください。
+- 画像・動画・音声と一緒に送る場合は **`send_line_image` / `send_line_video` / `send_line_audio`** を各モード手順どおり使用し、本ステップは使わないでください。
+- 使用する `send_line_*` スキル（[send_line_text](.claude/skills/send_line_text/SKILL.md) / [send_line_image](.claude/skills/send_line_image/SKILL.md) / [send_line_video](.claude/skills/send_line_video/SKILL.md) / [send_line_audio](.claude/skills/send_line_audio/SKILL.md)）の SKILL.md に記載の手順（本文の保存先・送信失敗時の Firestore 退避を含む）に従ってください。
 
 ---
 

@@ -33,6 +33,7 @@ function setupWorkDir(): string {
       "#!/bin/bash",
       // 起動引数をそのまま記録する。実際の送信・生成は行わない。
       'printf "%s\\n" "$@" >> "$(dirname "$0")/claude_calls.txt"',
+      'printf "%s\\n" "$AOI_RUN_DEADLINE_EPOCH_SEC" >> "$(dirname "$0")/deadlines.txt"',
       'if [ -n "$STUB_TOUCH_FILE" ]; then : > "$(dirname "$0")/$STUB_TOUCH_FILE"; fi',
       'exit "${STUB_EXIT_CODE:-0}"',
     ].join("\n"),
@@ -139,6 +140,17 @@ describeShell("send_daily_line.sh の talk モード", () => {
 
     expect(status).toBe(0);
     expect(claudeCalls().some((line) => line.includes("2026-01-31"))).toBe(true);
+  });
+
+  it("試行を打ち切る時刻を、起動から1800秒後として claude へ渡す", () => {
+    const before = Math.floor(Date.now() / 1000);
+    const { status } = runRunner(["talk", DOC_ID, POSTED_DATE]);
+    const after = Math.floor(Date.now() / 1000);
+
+    expect(status).toBe(0);
+    const deadline = Number(readFileSync(join(workDir, "deadlines.txt"), "utf-8").trim());
+    expect(deadline).toBeGreaterThanOrEqual(before + 1800);
+    expect(deadline).toBeLessThanOrEqual(after + 1800);
   });
 
   it.each([

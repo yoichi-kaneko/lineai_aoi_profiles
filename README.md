@@ -18,7 +18,7 @@ LINE AI「碧衣」のキャラクター設定や応答プロファイルを管�
 
 - [Node.js](https://nodejs.org/)（LTS 推奨）
 - [pnpm](https://pnpm.io/)（`package.json` の `packageManager` に合わせる）
-- [Codex CLI](https://github.com/openai/codex)（任意）— 生成物のレビュー（`review_with_codex`）に使用します。**未導入でも構いません**。その場合はレビューがスキップされるだけで、碧衣の各モードは最後まで完走します
+- [Codex CLI](https://github.com/openai/codex)（任意）— 生成物のレビューと、生成した画像の評価（`review_with_codex`）に使用します。**未導入でも構いません**。その場合はレビューがスキップされるだけで、碧衣の各モードは最後まで完走します
 
 ### 手順
 
@@ -197,7 +197,7 @@ lineai_aoi_profiles/
 │   ├── blockout/          # 下描き用の3Dデータの検証と描画（viewer/ と PNG 出力の CLI で共用）
 │   ├── checkin/           # チェックイン記録（checkin_logs）の取得と、位置情報へのテキスト・写真の紐づけ
 │   ├── cloudinary/        # Cloudinary 画像・音声アップロード
-│   ├── codex/             # Codex CLI による生成物レビュー（画像プロンプト・SNS本文）
+│   ├── codex/             # Codex CLI による生成物レビュー（画像プロンプト・SNS本文）と、生成した画像の評価
 │   ├── firebase/          # Firebase / Firestore アクセス
 │   ├── geo/               # 点描画で描く座標の選択・集約（ローカル計算）
 │   ├── google_calendar/   # Google Calendar 予定取得・OAuth認証
@@ -257,7 +257,7 @@ lineai_aoi_profiles/
     │   ├── aoi_messaging.md    # 個人宛・家族グループ宛のメッセージ作法
     │   └── aoi_constraints.md  # 注意事項（口調など）
     ├── docs/              # 碧衣向け補助ドキュメント（スキーマ・退避運用・モード横断の判断手順）
-    │   ├── codex_review.md           # codex レビューの依頼文の組み立てと指摘の反映の作法
+    │   ├── codex_review.md           # codex レビューの依頼文の組み立てと指摘の反映、生成した画像の評価の作法
     │   ├── image_log_schema.md       # image_logs（画像生成ログ）のスキーマ・モード別の値
     │   ├── image_feedback_schema.md  # image_feedback（画像フィードバック）のスキーマ・パース仕様
     │   ├── line_send_fallback.md     # LINE 送信失敗時の Firestore 退避
@@ -421,7 +421,7 @@ lineai_aoi_profiles/
 | `line_undelivered` | LINE Push 失敗時に碧衣発の送信予定本文（および必要ならメディア URL）を退避する type。詳細は [line_send_fallback.md](.claude/docs/line_send_fallback.md) |
 | `forecast_point` | 予定から推定した登山予定の予報地点を、モード間で揃えるための type（`date` は入山予定日）。地点を迷って決めたモードが記録し、後続のモードが座標を再利用する。報告の素材にはしない。手順は [mountain_forecast_point.md](.claude/docs/mountain_forecast_point.md) |
 | `run_logs` コレクション | `morning` / `noon` / `night` の各モード実行後に保存されるログ。`date`（Timestamp）・`mode`（string）・`createdAt`（Timestamp）の3フィールドを持つ。`send_daily_line.sh` 実行時に `src/firebase/has_log.ts` で参照し、当日分が存在する場合はスキップする（二重実行防止）。実行後は headless では `send_daily_line.sh` が `src/firebase/put_log.ts` を、対話モードでは `run_aoi_daily` スキルが同スクリプトを呼んで書き込む。綴葉（`scribe`）モードも `run_aoi_scribe` スキル完了時に記録するが、手動起動のため `send_daily_line.sh` の二重実行チェックの対象ではない。結星（`weekly`）モードは `send_daily_line.sh` と `run_aoi_weekly` スキルの両方で、実行前の確認と完了後の記録を行う。許可される `mode` 値は `src/firebase/runLogModes.ts` の `RUN_LOG_MODE` を正とする |
-| `image_logs` コレクション | 小夜・帰灯・響モードが画像生成直後に1枚=1ドキュメント記録する専用コレクション（`type: image_log`）。構図・情景の偏り検知の客観的土台で、日々の各モードのコンテキストには流入させず、`review_image_feedback`（柱C）と、その週の「今日の一枚」を選ぶ結星モードだけが参照する。**綴葉モードの SNS レポート画像と、結星モードの投影画像は対象外**（構図を固定するため記録すべき抽選軸が無く、改善の宛先も `assets/image_guideline.md` ではない）。形状は [image_log_schema.md](.claude/docs/image_log_schema.md) を正とする |
+| `image_logs` コレクション | 小夜・帰灯・響モードが、画像を届けて申し送りを残した後に1枚=1ドキュメント記録する専用コレクション（`type: image_log`）。構図・情景の偏り検知の客観的土台で、日々の各モードのコンテキストには流入させず、`review_image_feedback`（柱C）と、その週の「今日の一枚」を選ぶ結星モードだけが参照する。**綴葉モードの SNS レポート画像と、結星モードの投影画像は対象外**（構図を固定するため記録すべき抽選軸が無く、改善の宛先も `assets/image_guideline.md` ではない）。形状は [image_log_schema.md](.claude/docs/image_log_schema.md) を正とする |
 | `image_feedback` コレクション | ユーザーが LINE 返信（`評価` / `傾向`）で寄せた画像フィードバックを `receiveLineMessage` Webhook が振り分けて保存する専用コレクション（`type: image_feedback`）。形状・パース仕様は [image_feedback_schema.md](.claude/docs/image_feedback_schema.md) を正とする |
 | `checkin_logs` コレクション | チェックイン用の LINE 公式アカウント（地写）へ送った位置情報・テキスト・画像を、`receiveCheckinMessage` Webhook が1メッセージ=1ドキュメントで保存する専用コレクション（`type: location` / `text` / `image`）。`notes` には混ぜず、`get_checkins` スキルが位置情報ごとにまとめて読み出す。形状は [functions/README.md](functions/README.md) の「`checkin_logs` の形」を正とする |
 | `image_feedback_reviews` コレクション | `review_image_feedback`（柱C）が1〜3週間サイクルのレビュー完了時に記録する区切りマーカー（`type: review_marker`）。`period_from` / `period_to` 等を保持し、次サイクルの起点（dateFrom = `period_to` の翌日）に使う。取得の上限はレビュー実施日の前日で、当日分は次サイクルで扱う。`period_to` は**レビュー実施日ではなく、評価が届いている連続区間の末尾**（実際に集計した末日は `analyzed_to` に別途記録する）。フィードバックは評価対象画像の日付で保存されるため、実施日で締めると未評価のまま閉じた区間へ後から評価を書いても拾えなくなる。**マーカーを記録するのは取得期間に `image_logs` があり、かつ `period_to` が前回から進んだ場合だけ**（ログ0件や締め切り据え置きでは記録しない）。次サイクルは、日付がマーカーの `analyzed_to` 以前で、かつ `reviewed_at`（取得を始めた時刻）より前に作られた評価・ログだけを既処理として見分けるため、マーカーを記録しない回はガイドライン修正と Todoist への登録を見送り、次サイクルへ持ち越す |
@@ -430,9 +430,9 @@ lineai_aoi_profiles/
 
 碧衣の画像生成（小夜・帰灯・響）を継続的に改善するため、次の3本柱で「生成ログの蓄積 → フィードバック収集 → 定期レビュー」を回します。いずれも専用コレクションに隔離し、日々のモードのコンテキストへは流入させません（混入すると小夜モードがフィードバック文を「ユーザーの言葉」として誤取込する副作用が出るため）。
 
-1. **柱A：`image_logs`** — 画像生成直後に構図・情景・衣装などを1件記録し、「似た構図が続いていないか」を主観でなく集計で測る客観的土台にする（[image_log_schema.md](.claude/docs/image_log_schema.md)）。
+1. **柱A：`image_logs`** — 画像を届けた後に構図・情景・衣装などを1件記録し、「似た構図が続いていないか」を主観でなく集計で測る客観的土台にする。記録の直前に、生成した画像を codex に見せて評価させ、プロンプトの段階で直した点が画像に表れたかと、空間の見え方も残す（[image_log_schema.md](.claude/docs/image_log_schema.md)）。
 2. **柱B：`image_feedback`** — ユーザーが画像の届いたチャットへ `評価 <1-5> <コメント>` / `傾向 <コメント>` で返信すると、`receiveLineMessage` Webhook が振り分けて保存する。同じ日に複数枚を届けた日（響の個別生成と小夜の一枚など）は、碧衣が本文へ添えた識別子を使って `評価 #<画像ID> <1-5> <コメント>` と書くことで、その1枚を名指しできる。`#night` のような**モード名だけの略記**も使える（[image_feedback_schema.md](.claude/docs/image_feedback_schema.md)）。
-3. **柱C：`review_image_feedback` スキル** — 1〜3週間サイクルでユーザーが手動起動。個別評価の集約と構図ログの偏り集計を行い、`assets/image_guideline.md`（核＝不変層／彩り＝可変層の2層構成）への修正案を human-in-the-loop で提示・反映する。ユーザーが依頼で指定した可変要素（`user_specified`）は定期生成の偏りと分けて集計し、指定に従った結果を惰性の偏りと取り違えない。プロンプトの外部レビュー（codex）で繰り返し採用された指摘はガイドラインへ、繰り返し不採用になった指摘は依頼文（`.claude/docs/codex_review.md`）へ取り込む修正案にする。レビューの区切りは `image_feedback_reviews` に記録し、次サイクルの起点とする。区切り（`period_to`）はレビュー実施日ではなく**評価が届いている連続区間の末尾**に置き、未評価の区間を次サイクルへ持ち越す。取得と区切りはレビュー実施日の前日までとし、当日に後から届く画像と評価は次サイクルで扱う。
+3. **柱C：`review_image_feedback` スキル** — 1〜3週間サイクルでユーザーが手動起動。個別評価の集約と構図ログの偏り集計を行い、`assets/image_guideline.md`（核＝不変層／彩り＝可変層の2層構成）への修正案を human-in-the-loop で提示・反映する。ユーザーが依頼で指定した可変要素（`user_specified`）は定期生成の偏りと分けて集計し、指定に従った結果を惰性の偏りと取り違えない。プロンプトの外部レビュー（codex）で繰り返し採用された指摘はガイドラインへ、繰り返し不採用になった指摘は依頼文（`.claude/docs/codex_review.md`）へ取り込む修正案にする。採用した指摘が画像でも効いていたかを、生成した画像の評価で確かめてから取り込む。レビューの区切りは `image_feedback_reviews` に記録し、次サイクルの起点とする。区切り（`period_to`）はレビュー実施日ではなく**評価が届いている連続区間の末尾**に置き、未評価の区間を次サイクルへ持ち越す。取得と区切りはレビュー実施日の前日までとし、当日に後から届く画像と評価は次サイクルで扱う。
 
 `image_id` は `{モード名}-{HHMM}` 形式で日付を含まないため単体では一意にならず、評価との突き合わせは **`(対象日, image_id)` の組**で行い、候補が0件・複数件のときは特定の1枚へ紐付けず「対象が曖昧な評価」として扱う。綴葉モードを実行した日（`scribe_handover` がある日）は、ログに残らないレポート画像が1枚届いているため、**宛先未指定の `評価` を曖昧扱い**にして小夜の一枚への誤帰属を防ぐ。
 
@@ -463,11 +463,15 @@ lineai_aoi_profiles/
 | 項目 | 内容 |
 |------|------|
 | サービス名 | OpenAI Codex CLI |
-| 役割 | 碧衣が生成した画像生成プロンプト・SNS投稿本文を、実行前に一往復だけレビューする外部レビュアー |
+| 役割 | 碧衣が生成した画像生成プロンプト・SNS投稿本文を、実行前に一往復だけレビューする外部レビュアー。小夜・帰灯・響では、生成した画像の評価も担う |
 | サービスURL | https://github.com/openai/codex |
 | スキル | `review_with_codex` → [SKILL.md](.claude/skills/review_with_codex/SKILL.md) |
 
-備考: 画像生成エンジンが OpenAI の GPT Image であるため、同じ提供元のモデルにプロンプトを読ませて指摘を受けます。碧衣の肖像（小夜・帰灯・響）と結星の投影画像のプロンプトは、空間の表現（奥行きの層・距離感・広がり）を重点に、位置関係や構成の矛盾も含めて見てもらいます。レビュアーが読むのはプロンプトの文面だけで、生成された画像は見ません。小夜・帰灯・響で受けた指摘は `image_logs` の `codex_findings` に残し、`review_image_feedback`（柱C）が繰り返しを集約してガイドラインと依頼文の修正案にします。レビュー観点と依頼文の組み立ては [codexレビュー](.claude/docs/codex_review.md) を正とします。**任意の工程**であり、codex が未導入・未認証・時間切れのいずれでもレビューがスキップされるだけで、碧衣の処理は止まりません。
+備考: 画像生成エンジンが OpenAI の GPT Image であるため、同じ提供元のモデルにプロンプトを読ませて指摘を受けます。碧衣の肖像（小夜・帰灯・響）と結星の投影画像のプロンプトは、空間の表現（奥行きの層・距離感・広がり）を重点に、位置関係や構成の矛盾も含めて見てもらいます。このレビューでレビュアーが読むのはプロンプトの文面だけです。小夜・帰灯・響で受けた指摘は `image_logs` の `codex_findings` に残し、`review_image_feedback`（柱C）が繰り返しを集約してガイドラインと依頼文の修正案にします。
+
+小夜・帰灯・響では、LINE への送信と申し送りの記録を終えた後に、**生成した画像も1枚添付して評価**を受け取り、`image_logs` の `codex_image_review` などに残します。評価は記録だけに使い、画像の作り直しや再送はしません。画像の送信先は、画像を生成している OpenAI と同じ提供元です。この評価だけを止める場合は `.env` の `CODEX_IMAGE_REVIEW_ENABLED` を `false` にします。
+
+レビュー観点と依頼文の組み立ては [codexレビュー](.claude/docs/codex_review.md) を正とします。**任意の工程**であり、codex が未導入・未認証・時間切れのいずれでもレビューがスキップされるだけで、碧衣の処理は止まりません。
 
 なお `codex exec --sandbox read-only` は**全ディスクの読み取りを許し、読み取り範囲を絞る設定は存在しません**（v0.153.4 で実測）。そのため `src/codex/review.ts` は、codex をリポジトリ外の一時ディレクトリで起動し、渡す環境変数も許可リストで絞って（`.env` の認証情報を引き渡さないで）実行します。あわせて依頼文側でもファイルの読み取りを禁じています。
 
@@ -540,6 +544,8 @@ APIやMCPサーバーの無応答によるハングアップを防ぐため、Cl
 | リトライ間隔 | 30秒 |
 | 作業領域ロックの待ち時間 | 3600秒（`RUNNER_LOCK_WAIT_SEC` で変更可） |
 
+各試行を打ち切る時刻は、環境変数 `AOI_RUN_DEADLINE_EPOCH_SEC` で Claude へ渡します。送信後に行う画像の評価（`review_with_codex` の `--image`）は、評価の打ち切り時間に記録用の120秒を足した時間が残っていなければ、評価を省いて `skipped` を返します。評価の待ち時間で制限時間を超え、送信済みのモードがやり直されるのを避けるためです。二重送信を防ぐ仕組みではありません。
+
 effort レベルは、ファイル生成を伴うモード（小夜・帰灯・結星）と、依頼によって画像生成まで含みうる響で `xhigh`、それ以外は `medium` です。
 
 #### 層2: Bash ツール（`.claude/settings.json`）
@@ -568,7 +574,7 @@ Claude プロンプト層でも degradation を定義しています（[aoi_cons
 ツール呼び出しが失敗した場合は1回だけ再試行し、それでも失敗した場合はそのステップをスキップして処理を継続します。
 ただし**タイムアウトは「失敗」ではなく「結果不明」**として別扱いとし、書き込み・送信系は確認なしに再実行しません。
 
-補助工程である codex レビュー（`review_with_codex`）は、この一般則の**明示的な例外**です。codex が未導入・未認証・時間切れ・実行失敗のいずれの場合も、`src/codex/review.ts` は終了コード 0 と `status` を返して正常終了し、碧衣は**再試行せず**レビュー前の成果物のまま次の手順へ進みます。レビューは品質を底上げする任意の工程であり、その失敗で日次モードの実行時間を消費することの方が損失が大きいためです。
+補助工程である codex レビュー（`review_with_codex`）は、この一般則の**明示的な例外**です。codex が未導入・未認証・時間切れ・実行失敗のいずれの場合も、`src/codex/review.ts` は終了コード 0 と `status` を返して正常終了し、碧衣は**再試行せず**レビュー前の成果物のまま次の手順へ進みます。生成した画像の評価も同じ扱いで、行えなかった日は `skipped` として記録だけを残します。レビューは品質を底上げする任意の工程であり、その失敗で日次モードの実行時間を消費することの方が損失が大きいためです。
 
 ### 対応する障害パターン
 
@@ -579,7 +585,7 @@ Claude プロンプト層でも degradation を定義しています（[aoi_cons
 | 一時的な障害（API瞬断など） | シェルリトライ + Claudeルールによるスキップ |
 | Firestore（gRPC）の接続が詰まる | CLI 自身が30秒で打ち切り、終了コード `124` で結果不明を明示 |
 | コマンドがBashツールの時間切れでバックグラウンドへ回される | 完了を確認してからターンを終える。書き込み・送信は再実行しない（[aoi_constraints.md](.claude/rules/aoi_constraints.md) / [long_sleep_execution.md](.claude/docs/long_sleep_execution.md)） |
-| codex レビューが失敗・時間切れになる | `review.ts` が自前タイムアウト（既定240秒）で打ち切り、`status` を返して正常終了。碧衣は再試行せずレビュー前の成果物で続行 |
+| codex レビューが失敗・時間切れになる | `review.ts` が自前タイムアウト（既定240秒）で打ち切り、`status` を返して正常終了。碧衣は再試行せずレビュー前の成果物で続行。生成した画像の評価は送信後に行うため、既定180秒と短く打ち切る |
 
 ## 9. ライセンスについて
 

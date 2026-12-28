@@ -1,10 +1,15 @@
-import { mkdtempSync, rmSync } from "fs";
+import { existsSync, mkdtempSync, rmSync } from "fs";
 import os from "os";
 import path from "path";
 import { v2 as cloudinary } from "cloudinary";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
-import { buildCheckSheet, checkOffsets, stillUrl } from "../../src/cloudinary/upload_video";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buildCheckSheet,
+  checkOffsets,
+  prepareDelivery,
+  stillUrl,
+} from "../../src/cloudinary/upload_video";
 
 describe("checkOffsets", () => {
   it("最後の1つを、動画の終わりの直前にする", () => {
@@ -52,5 +57,55 @@ describe("buildCheckSheet", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("prepareDelivery", () => {
+  const videoUrl = "https://res.cloudinary.com/demo/video/upload/ac_none/abc.mp4";
+  const uploaded = { public_id: "abc", duration: 10, eager: [{ secure_url: videoUrl }] };
+  const fetchMock = vi.fn<typeof fetch>();
+  let dir: string;
+  let sheet: string;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "upload_video-"));
+    sheet = path.join(dir, "sheet.png");
+    cloudinary.config({ cloud_name: "demo" });
+    const still = await sharp({ create: { width: 16, height: 9, channels: 3, background: "white" } })
+      .png()
+      .toBuffer();
+    fetchMock.mockImplementation(async () => new Response(new Uint8Array(still)));
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("LINE へ渡す URL を返し、確認用の一覧を作る", async () => {
+    const delivery = await prepareDelivery(uploaded, sheet);
+    expect(delivery).toEqual({
+      videoUrl,
+      previewUrl: stillUrl("abc", 9.5, 1280),
+      durationSec: 10,
+      checkSheetPath: sheet,
+    });
+    expect(existsSync(sheet)).toBe(true);
+    // 確認用の6枚と、プレビュー
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+  });
+
+  it("アップロードのあとに失敗したら、理由とともに public_id を残す", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    await expect(prepareDelivery(uploaded, sheet)).rejects.toThrow(/public_id: abc.*HTTP 503/);
+    await expect(prepareDelivery({ ...uploaded, eager: [] }, sheet)).rejects.toThrow(
+      /public_id: abc.*URL を得られません/,
+    );
+    await expect(prepareDelivery({ ...uploaded, duration: 5 }, sheet)).rejects.toThrow(
+      /public_id: abc.*動画が短すぎます/,
+    );
+    expect(existsSync(sheet)).toBe(false);
   });
 });

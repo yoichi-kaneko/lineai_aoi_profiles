@@ -67,6 +67,54 @@ async function fetchStill(url: string): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer());
 }
 
+/** アップロードの応答のうち、この CLI が使う項目 */
+export interface UploadedVideo {
+  public_id: string;
+  duration: number;
+  eager?: { secure_url?: string }[];
+}
+
+export interface VideoDelivery {
+  videoUrl: string;
+  previewUrl: string;
+  durationSec: number;
+  checkSheetPath: string;
+}
+
+/**
+ * アップロードした動画から、LINE へ渡す URL と、品質の確認に使う静止画の一覧を用意する。
+ * 失敗しても動画は Cloudinary に残るため、どの動画かが分かるように public_id をエラーに残す。
+ */
+export async function prepareDelivery(
+  uploaded: UploadedVideo,
+  checkSheetPath: string,
+): Promise<VideoDelivery> {
+  const { public_id: publicId, duration: durationSec } = uploaded;
+  try {
+    const videoUrl = uploaded.eager?.[0]?.secure_url;
+    if (!videoUrl) throw new Error("音を外した動画の URL を得られませんでした");
+
+    const previewUrl = stillUrl(publicId, Number((durationSec - 0.5).toFixed(2)), PREVIEW_WIDTH);
+    const [frames] = await Promise.all([
+      Promise.all(
+        checkOffsets(durationSec).map((offset) =>
+          fetchStill(stillUrl(publicId, offset, CHECK_TILE_WIDTH)),
+        ),
+      ),
+      // LINE が取りに来る前に、プレビューを Cloudinary 側で作らせておく
+      fetchStill(previewUrl),
+    ]);
+    await buildCheckSheet(frames, checkSheetPath);
+    return { videoUrl, previewUrl, durationSec, checkSheetPath };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `動画はアップロードされましたが、確認の準備ができませんでした（Cloudinary の public_id: ${publicId}）: ${reason}`,
+      { cause: error },
+    );
+  }
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`環境変数 ${name} が設定されていません`);
@@ -97,24 +145,11 @@ async function main() {
     eager: [{ transformation: [{ audio_codec: "none" }], format: "mp4" }],
     ...(assetFolder ? { asset_folder: assetFolder } : {}),
   });
-  const videoUrl: string | undefined = uploaded.eager?.[0]?.secure_url;
-  if (!videoUrl) throw new Error("音を外した動画の URL を得られませんでした");
-
-  const durationSec: number = uploaded.duration;
-  const previewUrl = stillUrl(uploaded.public_id, Number((durationSec - 0.5).toFixed(2)), PREVIEW_WIDTH);
-  const [frames] = await Promise.all([
-    Promise.all(
-      checkOffsets(durationSec).map((offset) =>
-        fetchStill(stillUrl(uploaded.public_id, offset, CHECK_TILE_WIDTH)),
-      ),
-    ),
-    // LINE が取りに来る前に、プレビューを Cloudinary 側で作らせておく
-    fetchStill(previewUrl),
-  ]);
-  await buildCheckSheet(frames, checkSheetPath);
+  const { public_id, duration, eager } = uploaded;
+  const delivery = await prepareDelivery({ public_id, duration, eager }, checkSheetPath);
 
   // 1行で出力する。tail / head で出力を絞られても URL が欠けないようにするため
-  console.log(JSON.stringify({ videoUrl, previewUrl, durationSec, checkSheetPath }));
+  console.log(JSON.stringify(delivery));
 }
 
 const isDirectRun = !!process.argv[1] && process.argv[1].endsWith("upload_video.ts");

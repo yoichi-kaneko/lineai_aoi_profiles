@@ -28,7 +28,7 @@ test/
 │   └── get_checkins.test.ts   # チェックイン記録の読み取り・位置情報への紐づけ（引用返信・10分以内・複数枚の組）・JST 範囲計算
 ├── cloudinary/
 │   ├── upload_image.test.ts   # プレビュー縮小計算
-│   └── upload_video.test.ts   # 静止画を取り出す時刻と URL・確認用の一覧の並び
+│   └── upload_video.test.ts   # 静止画を取り出す時刻と URL・確認用の一覧の並び・アップロード後の失敗
 ├── codex/
 │   └── review.test.ts         # レビューの引数解釈・環境変数の解決・codex 引数の組み立て・子プロセスへ渡す環境変数の絞り込み・添付する画像の検証・画像の評価を行う残り時間の判定
 ├── env/
@@ -141,7 +141,7 @@ CLI スクリプトをテスト対象にする場合は、`main()` の実行を
 - `src/todoist/get_task.ts`
 - `src/twitter/post.ts`
 - `src/cloudinary/upload_image.ts`
-- `src/cloudinary/upload_video.ts`（静止画の時刻・URL・一覧の並び。アップロードそのものは手動で確認する）
+- `src/cloudinary/upload_video.ts`（静止画の時刻・URL・一覧の並びと、アップロードのあとに失敗したときのエラー。アップロードそのものは手動で確認する）
 - `src/line/download_image.ts`
 - `src/line/send_video.ts`
 - `src/openweather/forecast.ts`

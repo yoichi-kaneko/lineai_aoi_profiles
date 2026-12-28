@@ -45,7 +45,7 @@ pnpm exec tsx src/line/send_video.ts {destination_option} "{動画の videoUrl}"
 
 4. 宛先ごとの結果を確かめ、その結果のとおりに報告してください。出力の形式・読み方とやり直しの条件は、[send_line_text の「送信結果の読み方」](../send_line_text/SKILL.md#送信結果の読み方) と同じです。手順3をやり直すときも、アップロードは行わず、得た URL をそのまま使います。
 
-5. **`httpStatus` が `400` の `failed` の場合**: LINE がメッセージの内容を受け付けておらず、画像とテキストも届いていません。その宛先だけに、動画を外して画像とテキストを**1回だけ**送ってください。[send_line_image の手順4](../send_line_image/SKILL.md) のコマンドに、手順1で得た URL を渡します。この場合は、動画を外して送った結果を、その宛先の送信結果とします。
+5. **`httpStatus` が `400` の `failed` の場合**: LINE がメッセージの内容を受け付けておらず、画像とテキストも届いていません。その宛先だけに、動画を外して画像とテキストを**1回だけ**送ってください。本文に、動画を見てもらえる前提の表現があれば、先にその部分を直して `tmp/line_message.txt` へ保存し直します。送信には [send_line_image の手順4](../send_line_image/SKILL.md) のコマンドを使い、手順1で得た URL を渡します。この場合は、動画を外して送った結果を、その宛先の送信結果とします。
 
 **このスキルのあとに `send_line_image` や `send_line_text` を別途呼び出さないでください**（手順5の場合を除く）。画像とテキストは本スキルに含めて送ります。
 
@@ -55,4 +55,4 @@ pnpm exec tsx src/line/send_video.ts {destination_option} "{動画の videoUrl}"
 
 ## 送信失敗時（Firestore 退避）
 
-最後まで `failed` だった宛先について、**[LINE 送信失敗時の Firestore 退避](../../docs/line_send_fallback.md)** に従い **`put_firestore_doc`** で `type: line_undelivered` を保存してください。添えるテキストは送信予定と同一とし、手順3の結果で退避するときは `[media:video]`、手順5の結果で退避するときは `[media:image]` を使用します。退避するのは `failed` の宛先の分だけです。
+最後まで `failed` だった宛先について、**[LINE 送信失敗時の Firestore 退避](../../docs/line_send_fallback.md)** に従い **`put_firestore_doc`** で `type: line_undelivered` を保存してください。添えるテキストは最後に送ろうとした本文と同一とし、手順3の結果で退避するときは `[media:video]`、手順5の結果で退避するときは `[media:image]` を使用します。退避するのは `failed` の宛先の分だけです。

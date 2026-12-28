@@ -27,7 +27,8 @@ test/
 ├── checkin/
 │   └── get_checkins.test.ts   # チェックイン記録の読み取り・位置情報への紐づけ（引用返信・10分以内・複数枚の組）・JST 範囲計算
 ├── cloudinary/
-│   └── upload_image.test.ts   # プレビュー縮小計算
+│   ├── upload_image.test.ts   # プレビュー縮小計算
+│   └── upload_video.test.ts   # 静止画を取り出す時刻と URL・確認用の一覧の並び・アップロード後の失敗
 ├── codex/
 │   └── review.test.ts         # レビューの引数解釈・環境変数の解決・codex 引数の組み立て・子プロセスへ渡す環境変数の絞り込み・添付する画像の検証・画像の評価を行う残り時間の判定
 ├── env/
@@ -46,7 +47,7 @@ test/
 │   ├── has_log.test.ts        # run_logs の確認の引数解釈・mode の照合。記録と確認の環境が異なる場合
 │   └── get_docs.test.ts       # 取得条件の解釈（--type / --collection / 日付範囲）・type 絞り込み・出力整形
 ├── gemini/
-│   └── generate_video.test.ts # 引数解釈・要求の組み立て（SDK はモック）・エラー本文の読み取り・失敗と時間切れの扱い
+│   └── generate_video.test.ts # 引数解釈・要求の組み立て（SDK はモック）・エラー本文の読み取り・失敗と時間切れの扱い・生成を始められる残り時間の判定
 ├── geo/
 │   ├── places.test.ts             # 候補の検証・同じ地点のまとめ・距離計算
 │   ├── cluster_places.test.ts     # ③集合化の統合・停止条件・代表地点・描画後の点の間隔
@@ -60,6 +61,7 @@ test/
 │   ├── embed_qr.test.ts       # QRコード埋め込みの引数解釈・アンカー座標・パス検証
 │   └── plot_locations.test.ts # 点描画の入力検証・投影・自動フィット・PNG の画素・パス検証
 ├── line/
+│   ├── send_video.test.ts     # 動画・画像・本文の引数解釈と並び順
 │   └── download_image.test.ts # 受け取った画像の取得先の切り替え（Cloudinary → LINE）・チャネルの指定・public_id の組み立てと functions 側との一致・署名付き URL
 ├── openweather/
 │   └── forecast.test.ts       # API エラー判定・日時整形
@@ -82,6 +84,7 @@ test/
 │   ├── credentials.test.ts    # 資格情報の取得元の決定（中身の環境変数 / パス）・JSON と base64 の解釈
 │   ├── download_image.test.ts # 保存ファイル名決定
 │   ├── google_oauth.test.ts   # OAuth キーファイルの項目抽出・tokens.json のパス解決・要求する権限
+│   ├── run_deadline.test.ts   # モードの打ち切りまでの残り時間の判定
 │   └── random_choice.test.ts  # 重み付き抽選
 └── yamap/
     ├── format.test.ts          # 共通整形・ラベル境界
@@ -138,9 +141,12 @@ CLI スクリプトをテスト対象にする場合は、`main()` の実行を
 - `src/todoist/get_task.ts`
 - `src/twitter/post.ts`
 - `src/cloudinary/upload_image.ts`
+- `src/cloudinary/upload_video.ts`（静止画の時刻・URL・一覧の並びと、アップロードのあとに失敗したときのエラー。アップロードそのものは手動で確認する）
 - `src/line/download_image.ts`
+- `src/line/send_video.ts`
 - `src/openweather/forecast.ts`
 - `src/util/random_choice.ts`
+- `src/util/run_deadline.ts`
 - `src/util/download_image.ts`
 - `src/util/credentials.ts`
 - `src/util/google_oauth.ts`

@@ -1,6 +1,6 @@
 # LINE 送信失敗時の Firestore 退避
 
-`send_line_text` / `send_line_image` / `send_line_audio` の送信が失敗したとき、**本来 LINE に届けるはずだった内容**を Firestore の `notes` に退避する手順です。
+`send_line_text` / `send_line_image` / `send_line_video` / `send_line_audio` の送信が失敗したとき、**本来 LINE に届けるはずだった内容**を Firestore の `notes` に退避する手順です。
 
 ## いつ実行するか
 
@@ -22,6 +22,7 @@
 
 - **テキスト**: LINE に送る予定だった本文と**同一**（改行はそのまま。`put_firestore_doc` の作法どおり一時ファイル経由で渡す）
 - **画像+テキスト**: 添えるテキストは同一。Cloudinary の `originalUrl` / `previewUrl` も `description` に含める（アップロード済みの場合）
+- **動画+画像+テキスト**: 添えるテキストは同一。動画の `videoUrl` / `videoPreviewUrl` と、画像の `originalUrl` / `previewUrl` も `description` に含める
 - **音声+テキスト**: 添えるテキストは同一。Cloudinary の `url` と `duration` も `description` に含める（アップロード済みの場合）
 
 ## description の書式
@@ -39,6 +40,7 @@
 |-------------|------|----------------------------------|
 | `text` | テキストのみ | （本文のみ） |
 | `image` | 画像+テキスト | `originalUrl=…` / `previewUrl=…` の行のあと、空行、本文 |
+| `video` | 動画+画像+テキスト | `videoUrl=…` / `videoPreviewUrl=…` / `originalUrl=…` / `previewUrl=…` の行のあと、空行、本文 |
 | `audio` | 音声+テキスト | `url=…` / `duration=…` の行のあと、空行、本文 |
 
 `[destination:…]` は **`user` / `group` のいずれか**（実際に送ろうとした宛先と一致させる）。

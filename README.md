@@ -189,7 +189,7 @@ lineai_aoi_profiles/
 │   ├── image_guideline*.md      # 画像生成ガイドライン（本体・山行構図・記述例集）
 │   ├── scribe_image_guideline.md # 綴葉のレポート画像
 │   ├── weekly_image_guideline.md # 結星の投影画像
-│   ├── weekly_video_guideline.md # 結星の投影画像から作る動画（モードへは未組み込み）
+│   ├── weekly_video_guideline.md # 結星の投影画像から作る動画
 │   ├── images/            # 生成時に添付する参考画像・設定資料
 │   ├── blockout/          # 下描き用の3Dデータ（部屋・人形）。現行の碧衣の手順からは参照しない
 │   ├── misc/              # ロゴなど、碧衣の手順からは参照しない素材
@@ -197,7 +197,7 @@ lineai_aoi_profiles/
 ├── src/                   # 各スキルの処理実装
 │   ├── blockout/          # 下描き用の3Dデータの検証と描画（viewer/ と PNG 出力の CLI で共用）
 │   ├── checkin/           # チェックイン記録（checkin_logs）の取得と、位置情報へのテキスト・写真の紐づけ
-│   ├── cloudinary/        # Cloudinary 画像・音声アップロード
+│   ├── cloudinary/        # Cloudinary 画像・動画・音声アップロード
 │   ├── codex/             # Codex CLI による生成物レビュー（画像プロンプト・SNS本文）と、生成した画像の評価
 │   ├── firebase/          # Firebase / Firestore アクセス
 │   ├── gemini/            # Google Gemini 動画生成
@@ -285,7 +285,7 @@ lineai_aoi_profiles/
 | 帰灯（きとう） | LINE `下山...` / `無事下山...` → `off_mountain` | 下山直後に山行を振り返り、画像をユーザーと家族グループへ送り、家族向け下山報告とユーザー向け報告を送信する。送信画像は `image_logs` に1件記録する |
 | 綴葉（つづりは） | `run_aoi_scribe`（手動起動） | ユーザーが綴った YAMAP 登山レポートを碧衣が読み解き、登山日の Firestore 記録（ユーザーの言葉・写真、門灯／継灯／帰灯の申し送り）を補助材料に加えたうえで、SNS（Twitter/X）へ**代筆投稿**する。投稿に添えるレポート画像には、レポートURLのQRコードを後付けで埋め込む。`run_aoi_scribe` スキル経由の手動起動のみで、自動トリガーはない。同日の小夜モードの前に実行する想定で、碧衣→ユーザー視点の感想を `scribe_handover` として小夜へ引き継ぐ（小夜モードが担っていたYAMAPレポート読解は本モードへ移設） |
 | 響（ひびき） | LINE `碧衣...` → `talk` | ユーザーがLINEで「碧衣」と呼びかけた際に、その内容へ応答する対話モード。画像生成・家族への連絡・天気の確認・碧衣自身への質問・雑談を扱う。Webhook が保存した `line_text` のドキュメントIDと投稿日を受け取り、その1件だけを主題とする。同じ日に何度でも実行され、run_logs による当日実行済みのスキップや時間帯による自動判定の対象ではない。画像を生成した場合は `image_logs` に `mode: talk` で1件記録する |
-| 結星（ゆいぼし） | 月曜 00:00〜04:59 → `weekly` / `run_aoi_weekly`（手動起動） | 前週（月〜日）7日分の `night_handover` を振り返り、その週の「今日の一枚」（`image_logs`）から最大3枚を選んで、プラネタリウム装置「天縫（あまぬい）」が中央に主役の星座を、周辺に思い出のホログラムを投影する画像を生成し、ユーザー個人へ本文とともに届ける週次モード。画像を得られなかった週は、投影できなかった旨と映すはずだった思い出をテキストだけで届ける。同じ月曜の朝の暁へ `weekly_handover` で引き継ぐ |
+| 結星（ゆいぼし） | 月曜 00:00〜04:59 → `weekly` / `run_aoi_weekly`（手動起動） | 前週（月〜日）7日分の `night_handover` を振り返り、その週の「今日の一枚」（`image_logs`）から最大3枚を選んで、プラネタリウム装置「天縫（あまぬい）」が中央に主役の星座を、周辺に思い出のホログラムを投影する画像を生成し、その星座が描き出されていく10秒の動画とともに、ユーザー個人へ届ける週次モード（表示順: 動画 → 画像 → 本文）。動画を得られなかった週は、画像と本文だけを届ける。画像を得られなかった週は、投影できなかった旨と映すはずだった思い出をテキストだけで届ける。同じ月曜の朝の暁へ `weekly_handover` で引き継ぐ |
 
 `send_daily_line.sh` は `morning` / `noon` / `night` / `up_mountain` / `stay_mountain` / `off_mountain` / `talk` / `weekly` の各モードを受け取り、対応するトリガーキーで碧衣を起動します。`talk`（響）だけは応答対象を特定する必要があるため、`send_daily_line.sh talk <対象ドキュメントID> <投稿日(YYYY-MM-DD)>` の形式で追加の引数を取り、いずれかが欠けている・書式が不正な場合は碧衣を起動せずに終了します（別のメッセージを代用して応答しないため）。`morning` / `noon` / `night` / `weekly` については実行前に Firestore の `run_logs` コレクションを確認し、当日分が実行済みの場合はスキップします（二重送信防止）。登山開始・山小屋到着・下山の即時連絡と、「碧衣」で始まる呼びかけは、LINE Webhook を受けた Cloud Functions が AWS SSM 経由で EC2 上の `send_daily_line.sh` を該当モード付きで起動します（呼びかけの場合は、保存した `line_text` のドキュメントIDと投稿日も渡します）。
 
@@ -306,10 +306,10 @@ lineai_aoi_profiles/
 | 項目 | 内容 |
 |------|------|
 | サービス名 | LINE Messaging API |
-| 役割 | 碧衣からユーザーまたは家族グループへのメッセージ・画像・音声送信、ユーザーから受信したテキスト・画像の Webhook 取り込み、および画像ダウンロードを担う |
+| 役割 | 碧衣からユーザーまたは家族グループへのメッセージ・画像・動画・音声送信、ユーザーから受信したテキスト・画像の Webhook 取り込み、および画像ダウンロードを担う |
 | サービスURL | https://developers.line.biz/ja/services/messaging-api/ |
-| スキル | `send_line_text` / `send_line_image` / `send_line_audio` / `download_line_image` |
-| 送信仕様 | Push Message の `messages` に最大5件まで同梱可能。[`send_line_image`](.claude/skills/send_line_image/SKILL.md) / [`send_line_audio`](.claude/skills/send_line_audio/SKILL.md) はメディア→テキストの順で**1リクエスト**にまとめて送信。[`send_line_text`](.claude/skills/send_line_text/SKILL.md) はテキスト単独送信用 |
+| スキル | `send_line_text` / `send_line_image` / `send_line_video` / `send_line_audio` / `download_line_image` |
+| 送信仕様 | Push Message の `messages` に最大5件まで同梱可能。[`send_line_image`](.claude/skills/send_line_image/SKILL.md) / [`send_line_audio`](.claude/skills/send_line_audio/SKILL.md) はメディア→テキストの順で、[`send_line_video`](.claude/skills/send_line_video/SKILL.md) は動画→画像→テキストの順で、**1リクエスト**にまとめて送信。[`send_line_text`](.claude/skills/send_line_text/SKILL.md) はテキスト単独送信用 |
 | 送信先指定 | `send_line_*` は `--destination user\|group\|both` に対応。`group` / `both` では `LINE_DESTINATION_GROUP_ID` を使用 |
 | 送信結果 | `send_line_*` の CLI は宛先ごとの結果（`sent` / `failed` / `unknown` / `not_attempted`）を1行の JSON で返す。LINE の 4xx 応答と接続前のネットワークエラーは失敗、5xx 応答と接続後に切れたものは結果不明とする。判定と再試行の条件は [aoi_constraints.md](.claude/rules/aoi_constraints.md) の「送信結果の判定」を正とする |
 | 送信失敗時 | 最後まで失敗した宛先の分だけ、[LINE 送信失敗時の Firestore 退避](.claude/docs/line_send_fallback.md) に従い `put_firestore_doc` で `type: line_undelivered` に退避する。結果不明の宛先は再送も退避もしない |
@@ -460,7 +460,7 @@ lineai_aoi_profiles/
 | サービスURL | https://platform.openai.com |
 | スキル | `generate_gpt_image` → [SKILL.md](.claude/skills/generate_gpt_image/SKILL.md) |
 
-### Google Gemini API（動画生成・先行実装）
+### Google Gemini API（動画生成）
 
 | 項目 | 内容 |
 |------|------|
@@ -469,7 +469,8 @@ lineai_aoi_profiles/
 | サービスURL | https://ai.google.dev |
 | 実装 | `src/image/build_video_frames.ts`（先頭と末尾のフレームをローカルで作る）、`src/gemini/generate_video.ts`（動画を生成して `tmp/` へ保存する） |
 | 作り方 | [結星の動画生成ガイドライン](assets/weekly_video_guideline.md) |
-| 利用状況 | **部品とガイドラインを先行して用意したもので、現在これを呼ぶモード・フローはプロファイル側に存在しない**。結星モードへの組み込みは [issue #376](https://github.com/yoichi-kaneko/lineai_aoi_profiles/issues/376) で扱う |
+| 利用モード | 結星（[modes/weekly.md](modes/weekly.md) ステップ4-2）。動画を得られなくても、画像と本文は届ける |
+| 時間の制限 | 生成は480秒で打ち切る。ヘッドレス実行では、モードの打ち切り（`AOI_RUN_DEADLINE_EPOCH_SEC`）までに900秒が残っていなければ、課金の前に止まる |
 | 費用と上限 | 有料枠のキーが必要で、10秒の動画1本につき約0.7ドルかかる。プロジェクトの月額の上限に近づくと、429 で一時的に拒否されることがある。二重の課金を避けるため、CLI は自動で再試行しない。生成のあとの保存で失敗したときは、生成済みの動画の名前（Files API の `files/…`。約48時間で消える）をエラーに出す |
 
 ### OpenAI Codex CLI
@@ -494,11 +495,11 @@ lineai_aoi_profiles/
 | 項目 | 内容 |
 |------|------|
 | サービス名 | Cloudinary |
-| 役割 | LINE への画像・音声メッセージ送信に際し、ファイルを公開URLとしてホスティングする。あわせて、ユーザーから LINE で受け取った画像を非公開で保存する |
+| 役割 | LINE への画像・動画・音声メッセージ送信に際し、ファイルを公開URLとしてホスティングする。あわせて、ユーザーから LINE で受け取った画像を非公開で保存する |
 | サービスURL | https://cloudinary.com/ |
-| 利用スキル | `send_line_image` / `send_line_audio`（アップロード後、LINEへメディア+テキストを同梱送信）、`download_line_image`（受信時に保存した画像の取得） |
+| 利用スキル | `send_line_image` / `send_line_audio`（アップロード後、LINEへメディア+テキストを同梱送信）、`download_line_image`（受信時に保存した画像の取得）。結星の動画は `src/cloudinary/upload_video.ts` でアップロードし（音を外し、確認用の静止画を取り出す）、`send_line_video` で送る |
 
-受け取った画像は、Webhook（`functions/src/receiveLineMessage/`・`functions/src/receiveCheckinMessage/`）が配信タイプ `authenticated` で保存し、原本も加工版も署名付き URL でしか取得できないようにします。碧衣が LINE へ送る画像は、LINE のサーバーが公開 URL から取りに来るため、従来どおり公開（`upload`）のままです。詳細は [functions/README.md](functions/README.md) の「受け取った画像の保存（Cloudinary）」を参照してください。
+受け取った画像は、Webhook（`functions/src/receiveLineMessage/`・`functions/src/receiveCheckinMessage/`）が配信タイプ `authenticated` で保存し、原本も加工版も署名付き URL でしか取得できないようにします。碧衣が LINE へ送る画像・動画は、LINE のサーバーが公開 URL から取りに来るため、従来どおり公開（`upload`）のままです。詳細は [functions/README.md](functions/README.md) の「受け取った画像の保存（Cloudinary）」を参照してください。
 
 `send_line_audio` と `src/cloudinary/upload_audio.ts` は将来の音声モードで再利用できるよう汎用の音声送信経路として保持します。現在のモードからは呼び出しません。`assets/archives/audio_samples/` も過去の生成サンプルの記録として保持します。
 

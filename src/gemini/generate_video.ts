@@ -4,6 +4,7 @@ import path, { resolve } from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 import { resolveInputPath, resolveOutputPath } from "../image/plot_locations";
+import { hasTimeLeft } from "../util/run_deadline";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PROJECT_ROOT = resolve(__dirname, "../../");
@@ -16,6 +17,8 @@ const DEFAULT_DURATION_SEC = 10;
 /** 生成の要求から保存までを打ち切る時間。Bash ツールの上限（600秒）の内側に収める */
 const DEFAULT_TIMEOUT_MS = 480_000;
 const FILE_POLL_INTERVAL_MS = 3_000;
+/** 生成のあと、アップロード・確認・本文・送信・引き継ぎの記録のために残しておく時間 */
+const DELIVERY_RESERVE_MS = 420_000;
 const FILES_API_URL = "https://generativelanguage.googleapis.com/v1beta";
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
@@ -75,6 +78,11 @@ export function describeApiError(error: unknown): string {
   } catch {
     return fallback;
   }
+}
+
+/** 生成が打ち切りまで長引いても、便りを届け終えられるだけの時間が残っているか */
+export function hasTimeForVideo(env: NodeJS.ProcessEnv, nowMs: number): boolean {
+  return hasTimeLeft(env, DEFAULT_TIMEOUT_MS + DELIVERY_RESERVE_MS, nowMs);
 }
 
 /**
@@ -197,6 +205,11 @@ async function main() {
       "使用方法: pnpm exec tsx src/gemini/generate_video.ts <プロンプトファイルパス> <画像パス | 先頭の画像パス 末尾の画像パス>",
     );
     process.exit(1);
+  }
+
+  // 課金される前に確かめる
+  if (!hasTimeForVideo(process.env, Date.now())) {
+    throw new Error("モードの制限時間までの残りが少ないため、動画を生成しませんでした");
   }
 
   // 渡したファイルは外部へ送られるため、プロジェクトの外のファイルは受け付けない

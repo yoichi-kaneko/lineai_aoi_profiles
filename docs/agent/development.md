@@ -60,7 +60,7 @@
 | 小夜の画像テーマの抽選 | `.claude/docs/night_image_theme.md` |
 | 綴葉のレポート画像 | `assets/scribe_image_guideline.md` |
 | 結星の投影画像 | `assets/weekly_image_guideline.md` |
-| 結星の投影画像から作る動画（モードへは未組み込み） | `assets/weekly_video_guideline.md`、`src/image/build_video_frames.ts`、`src/gemini/generate_video.ts` |
+| 結星の投影画像から作る動画 | `assets/weekly_video_guideline.md`、`src/image/build_video_frames.ts`、`src/gemini/generate_video.ts`、`src/cloudinary/upload_video.ts` |
 | 生成時に添付する参考画像と設定資料 | `assets/images/` |
 | 下描き用の部屋と人形のデータ | `assets/blockout/`（書き方は同ディレクトリの `README.md`） |
 | 下描きの部品・描画・PNG 出力 | `src/blockout/`、`test/blockout/` |
@@ -135,7 +135,7 @@ pnpm typecheck
 
 複数行テキストを受け取る次の Skill は、シェル引数ではなく指定された `tmp/` 内のファイルを介して実行します。
 
-- `send_line_text`、`send_line_image`、`send_line_audio`
+- `send_line_text`、`send_line_image`、`send_line_video`、`send_line_audio`
 - `put_firestore_doc`、`put_todoist_task`
 - `generate_gpt_image`
 

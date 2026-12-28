@@ -5,7 +5,9 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
 } from "fs";
@@ -19,7 +21,8 @@ dotenv.config({ path: resolve(PROJECT_ROOT, ".env"), quiet: true });
 
 /**
  * 碧衣が生成した成果物（画像生成プロンプト・SNS投稿本文）を Codex CLI へ渡し、
- * 一往復だけレビューを受け取る。
+ * 一往復だけレビューを受け取る。`--image` を付けると、生成した画像を1枚添付して
+ * 評価を受け取る（画像生成ログへ残すための記録で、画像の作り直しには使わない）。
  *
  * このスクリプトは「補助工程」であり、碧衣の処理を止めないことを最優先する。
  * codex が未導入でも、認証切れでも、時間切れでも **常に終了コード 0** で終わり、
@@ -65,6 +68,13 @@ const DEFAULT_OUTPUT_PATH = "tmp/codex_review_result.md";
 const SCRATCH_DIR_NAME = "aoi_codex_review";
 /** codex が最終メッセージを書き出すファイル名（作業ディレクトリ内の相対名） */
 const SCRATCH_OUTPUT_NAME = "codex_review_output.md";
+/**
+ * 添付画像を作業ディレクトリへ写すときの、拡張子を除いたファイル名。
+ * リポジトリ内のパスを codex へ渡さないよう、写しを相対名で添付する。
+ */
+const SCRATCH_IMAGE_BASENAME = "codex_review_image";
+/** 添付できる画像の拡張子 */
+const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp"] as const;
 
 /**
  * codex へ引き渡す環境変数の許可リスト。
@@ -123,6 +133,12 @@ export function buildChildEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 /** 自前タイムアウトの既定値（秒）。Bash ツール既定の 300 秒の内側に収める */
 const DEFAULT_TIMEOUT_SEC = 240;
 /**
+ * 画像の評価（`--image`）の自前タイムアウトの既定値（秒）。
+ * 評価は LINE への送信を終えたあとに行う。ここで長く待つと runner の制限時間を超え、
+ * モード全体のやり直しで二重送信になるおそれがあるため、レビューより短く打ち切る。
+ */
+const DEFAULT_IMAGE_TIMEOUT_SEC = 180;
+/**
  * `setTimeout` に渡せる遅延の上限（秒）。
  * Node.js のタイマーは符号付き 32bit 整数（最大 2147483647 ms）のため、
  * それを超える秒数は受け付けず既定値へ戻す。
@@ -144,45 +160,78 @@ export interface ReviewConfig {
   effort?: ReviewEffort;
 }
 
+/** codex に何を見てもらうか。`image` は `--image` で画像を添付した評価 */
+export type ReviewTarget = "text" | "image";
+
 export interface ParsedArgs {
   inputPath: string;
   outputPath: string;
+  /** 添付する画像のパス（`--image` を指定したときだけ） */
+  imagePath?: string;
 }
 
 function isEffort(value: string): value is ReviewEffort {
   return (REVIEW_EFFORTS as readonly string[]).includes(value);
 }
 
+/** 真偽値の環境変数を読む。否定値のときだけ false とし、未設定やそれ以外は true とする */
+function isEnabled(raw: string | undefined): boolean {
+  return !["false", "0", "no", "off"].includes((raw ?? "").trim().toLowerCase());
+}
+
+/** 秒数の環境変数を読む。未設定・不正な値は既定値へ落とし、不正な値は警告する */
+function resolveTimeoutSec(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  defaultSec: number,
+  warn: (message: string) => void,
+): number {
+  const raw = (env[name] ?? "").trim();
+  if (raw.length === 0) return defaultSec;
+
+  if (!/^[1-9]\d*$/.test(raw)) {
+    warn(
+      `${name} は 1 以上の整数で指定してください（既定の ${defaultSec} 秒を使います）: ${raw}`,
+    );
+    return defaultSec;
+  }
+
+  const parsed = Number(raw);
+  if (parsed > MAX_TIMEOUT_SEC) {
+    warn(
+      `${name} は ${MAX_TIMEOUT_SEC} 秒以下で指定してください（既定の ${defaultSec} 秒を使います）: ${raw}`,
+    );
+    return defaultSec;
+  }
+  return parsed;
+}
+
 /**
  * 環境変数からレビューの設定を解決する。
  * 設定値が壊れていても例外は投げず、既定値へ落として警告に留める
  * （本番の .env の記述ミスで日次処理を止めないため）。
+ *
+ * 画像の評価（`image`）は、`CODEX_REVIEW_ENABLED` に加えて `CODEX_IMAGE_REVIEW_ENABLED`
+ * でも止められる。打ち切り時間は `CODEX_IMAGE_REVIEW_TIMEOUT_SEC` を使う。
  */
 export function resolveConfig(
   env: NodeJS.ProcessEnv,
   warn: (message: string) => void = () => {},
+  target: ReviewTarget = "text",
 ): ReviewConfig {
-  const enabledRaw = (env.CODEX_REVIEW_ENABLED ?? "").trim().toLowerCase();
-  const enabled = !["false", "0", "no", "off"].includes(enabledRaw);
+  const enabled =
+    isEnabled(env.CODEX_REVIEW_ENABLED) &&
+    (target === "text" || isEnabled(env.CODEX_IMAGE_REVIEW_ENABLED));
 
-  let timeoutSec = DEFAULT_TIMEOUT_SEC;
-  const timeoutRaw = (env.CODEX_REVIEW_TIMEOUT_SEC ?? "").trim();
-  if (timeoutRaw.length > 0) {
-    if (/^[1-9]\d*$/.test(timeoutRaw)) {
-      const parsed = Number(timeoutRaw);
-      if (parsed > MAX_TIMEOUT_SEC) {
-        warn(
-          `CODEX_REVIEW_TIMEOUT_SEC は ${MAX_TIMEOUT_SEC} 秒以下で指定してください（既定の ${DEFAULT_TIMEOUT_SEC} 秒を使います）: ${timeoutRaw}`,
-        );
-      } else {
-        timeoutSec = parsed;
-      }
-    } else {
-      warn(
-        `CODEX_REVIEW_TIMEOUT_SEC は 1 以上の整数で指定してください（既定の ${DEFAULT_TIMEOUT_SEC} 秒を使います）: ${timeoutRaw}`,
-      );
-    }
-  }
+  const timeoutSec =
+    target === "image"
+      ? resolveTimeoutSec(
+          env,
+          "CODEX_IMAGE_REVIEW_TIMEOUT_SEC",
+          DEFAULT_IMAGE_TIMEOUT_SEC,
+          warn,
+        )
+      : resolveTimeoutSec(env, "CODEX_REVIEW_TIMEOUT_SEC", DEFAULT_TIMEOUT_SEC, warn);
 
   const modelRaw = (env.CODEX_REVIEW_MODEL ?? "").trim();
   const model = modelRaw.length > 0 ? modelRaw : undefined;
@@ -202,10 +251,16 @@ export function resolveConfig(
   return { enabled, timeoutMs: timeoutSec * 1000, model, effort };
 }
 
-/** 引数を解釈する。`--out` の指定が無ければ既定の受け渡し先を使う */
+/**
+ * 引数を解釈する。`--out` の指定が無ければ既定の受け渡し先を使う。
+ *
+ * `--image` を使うときは `--out` も必須とする。既定の受け渡し先は実行のたびに消すため、
+ * 同じモードの中で先に受けたプロンプトのレビュー結果を失わせないようにする。
+ */
 export function parseArgs(argv: string[]): ParsedArgs {
   let inputPath: string | undefined;
-  let outputPath = DEFAULT_OUTPUT_PATH;
+  let outputPath: string | undefined;
+  let imagePath: string | undefined;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -216,6 +271,19 @@ export function parseArgs(argv: string[]): ParsedArgs {
         throw new Error("--out には出力ファイルのパスを指定してください");
       }
       outputPath = value;
+      index += 1;
+      continue;
+    }
+
+    if (arg === "--image") {
+      const value = argv[index + 1];
+      if (!value || value.startsWith("--")) {
+        throw new Error("--image には添付する画像のパスを指定してください");
+      }
+      if (imagePath !== undefined) {
+        throw new Error("--image に指定できる画像は1枚だけです");
+      }
+      imagePath = value;
       index += 1;
       continue;
     }
@@ -234,21 +302,52 @@ export function parseArgs(argv: string[]): ParsedArgs {
     throw new Error("レビュー依頼文のファイルパスを指定してください");
   }
 
-  return { inputPath, outputPath };
+  if (imagePath !== undefined && outputPath === undefined) {
+    throw new Error(
+      "--image を使うときは、プロンプトのレビュー結果を消さないよう --out で別の出力先を指定してください",
+    );
+  }
+
+  return {
+    inputPath,
+    outputPath: outputPath ?? DEFAULT_OUTPUT_PATH,
+    ...(imagePath !== undefined ? { imagePath } : {}),
+  };
+}
+
+/**
+ * 添付画像を作業ディレクトリへ写すときのファイル名を返す。
+ * 対応していない拡張子なら例外を投げる。
+ */
+export function buildScratchImageName(imagePath: string): string {
+  const extension = path.extname(imagePath).toLowerCase();
+  if (!(IMAGE_EXTENSIONS as readonly string[]).includes(extension)) {
+    throw new Error(
+      `添付できる画像は ${IMAGE_EXTENSIONS.join(" / ")} です: ${imagePath}`,
+    );
+  }
+  return `${SCRATCH_IMAGE_BASENAME}${extension}`;
 }
 
 /**
  * codex exec へ渡す引数を組み立てる。
  * 作業ディレクトリは spawn の cwd で与え、出力先は相対名で渡す
  * （空白を含むパスを引数へ載せず、Windows の shell 経由でも壊れないようにする）。
+ *
+ * codex の `--image` は値を複数受け取るため、直後に置いた引数を画像として読みうる。
+ * 末尾の "-" を巻き込まないよう、後ろに必ず別のオプションが続く位置へ置く。
  */
-export function buildCodexArgs(config: Pick<ReviewConfig, "model" | "effort">): string[] {
+export function buildCodexArgs(
+  config: Pick<ReviewConfig, "model" | "effort">,
+  scratchImageName?: string,
+): string[] {
   const args = [
     "exec",
     "--sandbox",
     "read-only",
     "--skip-git-repo-check",
     "--ephemeral",
+    ...(scratchImageName !== undefined ? ["--image", scratchImageName] : []),
     "--color",
     "never",
     "-o",
@@ -327,6 +426,45 @@ function resolveInsideProject(filePath: string, label: string): string {
   return resolvedPath;
 }
 
+/**
+ * 添付する画像を検証し、実体の絶対パスを返す。
+ *
+ * codex は、添付に指定した画像が無くても終了コード 0 で応答を返す（v0.160.1 で実測）。
+ * 見ていない画像の評価が `ok` として記録されないよう、起動の前に確かめる。
+ * 渡せるのは tmp/ に置いた画像だけとし、シンボリックリンク経由の脱出も拒否する。
+ */
+export function resolveImageFile(
+  imagePath: string,
+  tmpDir: string = resolve(PROJECT_ROOT, "tmp"),
+  baseDir: string = PROJECT_ROOT,
+): string {
+  const resolvedPath = resolve(baseDir, imagePath);
+  if (!resolvedPath.startsWith(tmpDir + path.sep)) {
+    throw new Error(`添付する画像は tmp/ 配下のパスを指定してください: ${imagePath}`);
+  }
+  if (!existsSync(resolvedPath)) {
+    throw new Error(`添付する画像が見つかりません: ${imagePath}`);
+  }
+  const realPath = realpathSync(resolvedPath);
+  if (!realPath.startsWith(realpathSync(tmpDir) + path.sep)) {
+    throw new Error(`添付する画像は tmp/ 配下のパスを指定してください: ${imagePath}`);
+  }
+  const stats = statSync(realPath);
+  if (!stats.isFile() || stats.size === 0) {
+    throw new Error(`添付する画像が空か、ファイルではありません: ${imagePath}`);
+  }
+  return realPath;
+}
+
+/** 作業ディレクトリに残っている添付画像の写しを消す（前回の画像を見せないため） */
+function removeScratchImages(scratchDirFullPath: string): void {
+  for (const name of readdirSync(scratchDirFullPath)) {
+    if (name.startsWith(`${SCRATCH_IMAGE_BASENAME}.`)) {
+      rmSync(path.join(scratchDirFullPath, name), { force: true });
+    }
+  }
+}
+
 /** codex バイナリが呼び出せるかを確認する */
 function isCodexAvailable(useShell: boolean): boolean {
   try {
@@ -382,9 +520,10 @@ function runCodex(
   requestText: string,
   scratchDirFullPath: string,
   config: ReviewConfig,
+  scratchImageName?: string,
 ): Promise<RunResult> {
   const useShell = process.platform === "win32";
-  const args = buildCodexArgs(config);
+  const args = buildCodexArgs(config, scratchImageName);
   const startedAt = Date.now();
 
   return new Promise<RunResult>((resolvePromise) => {
@@ -446,7 +585,7 @@ async function main() {
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     console.error(
-      `使用方法: pnpm exec tsx src/codex/review.ts <レビュー依頼文のファイルパス> [--out <出力ファイルパス>]`,
+      `使用方法: pnpm exec tsx src/codex/review.ts <レビュー依頼文のファイルパス> [--out <出力ファイルパス>] [--image <添付する画像のパス>]（--image には --out が必須）`,
     );
     console.error(
       `例: pnpm exec tsx src/codex/review.ts "${DEFAULT_INPUT_PATH}"`,
@@ -454,7 +593,18 @@ async function main() {
     process.exit(1);
   }
 
-  const config = resolveConfig(process.env, (message) => console.error(message));
+  const target: ReviewTarget = parsed.imagePath === undefined ? "text" : "image";
+  const config = resolveConfig(
+    process.env,
+    (message) => console.error(message),
+    target,
+  );
+  const subject = target === "image" ? "画像の評価" : "レビュー";
+  /** `ok` 以外で終わったときに、呼び出し側へ伝える次の行動 */
+  const fallback =
+    target === "image"
+      ? "評価は行われなかったものとして記録し、次の手順へ進んでください。"
+      : "レビュー前の成果物のまま次の手順へ進んでください。";
 
   const report = (
     status: ReviewStatus,
@@ -479,16 +629,25 @@ async function main() {
   if (!config.enabled) {
     report(
       "skipped",
-      "CODEX_REVIEW_ENABLED が false のため、レビューを実行しませんでした。レビュー前の成果物のまま次の手順へ進んでください。",
+      target === "image"
+        ? `CODEX_REVIEW_ENABLED か CODEX_IMAGE_REVIEW_ENABLED が false のため、${subject}を実行しませんでした。${fallback}`
+        : `CODEX_REVIEW_ENABLED が false のため、${subject}を実行しませんでした。${fallback}`,
     );
     return;
   }
 
   let inputFullPath: string;
   let outputFullPath: string;
+  let image: { sourcePath: string; scratchName: string } | undefined;
   try {
     inputFullPath = resolveInsideProject(parsed.inputPath, "レビュー依頼文のファイル");
     outputFullPath = resolveInsideProject(parsed.outputPath, "出力ファイル");
+    if (parsed.imagePath !== undefined) {
+      image = {
+        scratchName: buildScratchImageName(parsed.imagePath),
+        sourcePath: resolveImageFile(parsed.imagePath),
+      };
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
@@ -518,7 +677,7 @@ async function main() {
   if (!isCodexAvailable(useShell)) {
     report(
       "unavailable",
-      "codex コマンドを実行できませんでした（未導入か PATH 上に無い可能性があります）。レビュー前の成果物のまま次の手順へ進んでください。",
+      `codex コマンドを実行できませんでした（未導入か PATH 上に無い可能性があります）。${fallback}`,
     );
     return;
   }
@@ -528,13 +687,22 @@ async function main() {
   const scratchOutputFullPath = path.join(scratchDirFullPath, SCRATCH_OUTPUT_NAME);
   // 前回の結果を読んでしまわないよう、実行前に必ず消しておく
   rmSync(scratchOutputFullPath, { force: true });
+  removeScratchImages(scratchDirFullPath);
+  if (image) {
+    copyFileSync(image.sourcePath, path.join(scratchDirFullPath, image.scratchName));
+  }
 
-  const result = await runCodex(requestText, scratchDirFullPath, config);
+  let result: RunResult;
+  try {
+    result = await runCodex(requestText, scratchDirFullPath, config, image?.scratchName);
+  } finally {
+    removeScratchImages(scratchDirFullPath);
+  }
 
   if (result.status === "timeout") {
     report(
       "timeout",
-      `レビューが ${Math.round(config.timeoutMs / 1000)} 秒以内に終わらなかったため打ち切りました。レビュー前の成果物のまま次の手順へ進んでください。`,
+      `${subject}が ${Math.round(config.timeoutMs / 1000)} 秒以内に終わらなかったため打ち切りました。${fallback}`,
       { elapsedMs: result.elapsedMs },
     );
     return;
@@ -544,7 +712,7 @@ async function main() {
     const stderr = formatStderrForReport(result.stderr);
     report(
       "error",
-      "codex の実行に失敗しました。レビュー前の成果物のまま次の手順へ進んでください（再試行はしません）。",
+      `codex の実行に失敗しました（再試行はしません）。${fallback}`,
       {
         elapsedMs: result.elapsedMs,
         ...(stderr.length > 0 ? { stderr } : {}),
@@ -556,7 +724,7 @@ async function main() {
   if (!existsSync(scratchOutputFullPath) || statSync(scratchOutputFullPath).size === 0) {
     report(
       "error",
-      "codex はレビュー結果を出力しませんでした。レビュー前の成果物のまま次の手順へ進んでください。",
+      `codex は結果を出力しませんでした。${fallback}`,
       { elapsedMs: result.elapsedMs },
     );
     return;
@@ -567,7 +735,9 @@ async function main() {
 
   report(
     "ok",
-    "レビュー結果を出力しました。outputPath を Read ツールで読み、妥当な指摘を成果物へ反映してください。",
+    target === "image"
+      ? "評価の結果を出力しました。outputPath を Read ツールで読み、画像生成ログへ記録してください（画像は作り直しません）。"
+      : "レビュー結果を出力しました。outputPath を Read ツールで読み、妥当な指摘を成果物へ反映してください。",
     { outputPath: parsed.outputPath, elapsedMs: result.elapsedMs },
   );
 }
@@ -580,7 +750,7 @@ if (isDirectRun) {
         {
           status: "error" satisfies ReviewStatus,
           message:
-            "レビュー処理で想定外のエラーが発生しました。レビュー前の成果物のまま次の手順へ進んでください。",
+            "レビュー処理で想定外のエラーが発生しました。レビュー・評価は行われなかったものとして、次の手順へ進んでください。",
           detail: error instanceof Error ? error.message : String(error),
         },
         null,

@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   appendStderrTail,
   buildChildEnv,
   buildCodexArgs,
+  buildScratchImageName,
   formatStderrForReport,
   parseArgs,
   resolveConfig,
+  resolveImageFile,
 } from "../../src/codex/review.js";
 
 describe("codex/review", () => {
@@ -38,6 +43,32 @@ describe("codex/review", () => {
     it("不明なオプション・余分な引数を拒否する", () => {
       expect(() => parseArgs(["tmp/in.md", "--bogus"])).toThrow("不明なオプション");
       expect(() => parseArgs(["tmp/in.md", "tmp/other.md"])).toThrow("引数が多すぎます");
+    });
+
+    it("--image で添付する画像を指定できる", () => {
+      expect(
+        parseArgs(["tmp/in.md", "--image", "tmp/a.png", "--out", "tmp/out.md"]),
+      ).toEqual({
+        inputPath: "tmp/in.md",
+        outputPath: "tmp/out.md",
+        imagePath: "tmp/a.png",
+      });
+    });
+
+    it("--image の値の欠落・複数指定を拒否する", () => {
+      expect(() => parseArgs(["tmp/in.md", "--image"])).toThrow("--image には");
+      expect(() => parseArgs(["tmp/in.md", "--image", "--out", "tmp/o.md"])).toThrow(
+        "--image には",
+      );
+      expect(() =>
+        parseArgs(["tmp/in.md", "--image", "tmp/a.png", "--image", "tmp/b.png"]),
+      ).toThrow("1枚だけ");
+    });
+
+    it("--image に --out が無ければ、レビュー結果を消さないよう拒否する", () => {
+      expect(() => parseArgs(["tmp/in.md", "--image", "tmp/a.png"])).toThrow(
+        "--out で別の出力先",
+      );
     });
   });
 
@@ -92,6 +123,37 @@ describe("codex/review", () => {
       );
     });
 
+    it("画像の評価は、専用の既定タイムアウトと環境変数を使う", () => {
+      expect(resolveConfig({}, undefined, "image").timeoutMs).toBe(180_000);
+      const env = {
+        CODEX_REVIEW_TIMEOUT_SEC: "300",
+        CODEX_IMAGE_REVIEW_TIMEOUT_SEC: "60",
+      };
+      expect(resolveConfig(env, undefined, "image").timeoutMs).toBe(60_000);
+      expect(resolveConfig(env).timeoutMs).toBe(300_000);
+    });
+
+    it("画像の評価の壊れたタイムアウト指定は、専用の既定値へ落として警告する", () => {
+      const warnings: string[] = [];
+      const config = resolveConfig(
+        { CODEX_IMAGE_REVIEW_TIMEOUT_SEC: "abc" },
+        (message) => warnings.push(message),
+        "image",
+      );
+      expect(config.timeoutMs).toBe(180_000);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("CODEX_IMAGE_REVIEW_TIMEOUT_SEC");
+    });
+
+    it("画像の評価だけを止められ、レビュー全体を止めると評価も止まる", () => {
+      const imageOff = { CODEX_IMAGE_REVIEW_ENABLED: "false" };
+      expect(resolveConfig(imageOff, undefined, "image").enabled).toBe(false);
+      expect(resolveConfig(imageOff).enabled).toBe(true);
+      expect(
+        resolveConfig({ CODEX_REVIEW_ENABLED: "false" }, undefined, "image").enabled,
+      ).toBe(false);
+    });
+
     it("推論強度は許可された値のみ採用し、それ以外は未指定へ落とす", () => {
       expect(resolveConfig({ CODEX_REVIEW_EFFORT: "LOW" }).effort).toBe("low");
 
@@ -137,10 +199,73 @@ describe("codex/review", () => {
       expect(args[args.length - 1]).toBe("-");
     });
 
+    it("画像は、後ろに別のオプションが続く位置へ添付する", () => {
+      const args = buildCodexArgs({}, "codex_review_image.png");
+      const index = args.indexOf("--image");
+      expect(args[index + 1]).toBe("codex_review_image.png");
+      // --image は値を複数受け取るため、直後が値だと画像として読まれる
+      expect(args[index + 2].startsWith("--")).toBe(true);
+      expect(args[args.length - 1]).toBe("-");
+    });
+
     it("引数に空白を含めない（Windows の shell 経由でも壊れないこと）", () => {
       const args = buildCodexArgs({ model: "gpt-6-astra", effort: "xhigh" });
       for (const arg of args) {
         expect(arg).not.toContain(" ");
+      }
+    });
+  });
+
+  describe("buildScratchImageName", () => {
+    it("元のパスを含まない固定名に、拡張子だけを引き継ぐ", () => {
+      expect(buildScratchImageName("tmp/gpt_image_1_1.PNG")).toBe(
+        "codex_review_image.png",
+      );
+      expect(buildScratchImageName("tmp/a b.webp")).toBe("codex_review_image.webp");
+    });
+
+    it("画像以外の拡張子を拒否する", () => {
+      for (const file of ["tmp/line_message.txt", "tmp/noext", "tmp/.env"]) {
+        expect(() => buildScratchImageName(file)).toThrow("添付できる画像は");
+      }
+    });
+  });
+
+  describe("resolveImageFile", () => {
+    let baseDir: string;
+    let tmpDir: string;
+
+    beforeEach(() => {
+      baseDir = mkdtempSync(join(tmpdir(), "aoi-codex-image-"));
+      tmpDir = join(baseDir, "tmp");
+      mkdirSync(tmpDir);
+      writeFileSync(join(tmpDir, "a.png"), "image");
+    });
+
+    afterEach(() => {
+      rmSync(baseDir, { recursive: true, force: true });
+    });
+
+    it("tmp/ 配下の画像を受け取る", () => {
+      expect(resolveImageFile("tmp/a.png", tmpDir, baseDir)).toMatch(/tmp\/a\.png$/);
+    });
+
+    it("存在しない画像・空の画像・ディレクトリを拒否する", () => {
+      writeFileSync(join(tmpDir, "empty.png"), "");
+      mkdirSync(join(tmpDir, "dir.png"));
+      expect(() => resolveImageFile("tmp/none.png", tmpDir, baseDir)).toThrow(
+        "見つかりません",
+      );
+      for (const file of ["tmp/empty.png", "tmp/dir.png"]) {
+        expect(() => resolveImageFile(file, tmpDir, baseDir)).toThrow("空か");
+      }
+    });
+
+    it("tmp/ の外の画像を、シンボリックリンク経由も含めて拒否する", () => {
+      writeFileSync(join(baseDir, "outside.png"), "image");
+      symlinkSync(join(baseDir, "outside.png"), join(tmpDir, "link.png"));
+      for (const file of ["outside.png", "tmp/../outside.png", "tmp/link.png"]) {
+        expect(() => resolveImageFile(file, tmpDir, baseDir)).toThrow("tmp/ 配下");
       }
     });
   });

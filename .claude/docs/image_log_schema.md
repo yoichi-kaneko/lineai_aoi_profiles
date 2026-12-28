@@ -31,9 +31,16 @@
   "companions_draw": { "ruri": "ruri", "friend": "none" },
   "codex_review": "applied",
   "codex_findings": [
-    { "aspect": "space_layers", "summary": "手前と奥に置く要素の書き分けが無く、人物が背景に貼り付いて見える", "adopted": true },
+    { "aspect": "space_layers", "summary": "手前と奥に置く要素の書き分けが無く、人物が背景に貼り付いて見える", "adopted": true, "image_result": "partial", "image_note": "前景に置いた小物が小さく、手前の層として見えない" },
     { "aspect": "layout_camera", "summary": "抽選済みのショットサイズを引きの構図へ変える提案", "adopted": false, "reject_reason": "excluded" }
   ],
+  "codex_image_review": "evaluated",
+  "codex_image_aspects": {
+    "space_layers": { "level": "fair", "note": "前景の層が弱く、中景と遠景の2層に見える" },
+    "space_scale": { "level": "good" },
+    "space_cues": { "level": "good" },
+    "layout_camera": { "level": "good" }
+  },
   "prompt_digest": "自室の窓辺で夜景を眺めながら、一日を労う碧衣。ルリが肩に。"
 }
 ```
@@ -56,7 +63,9 @@
 | `companions_draw` | （**任意**・ルリ／友人の抽選を1本以上引いた場合のみ）抽選で引いた結果そのもの。引かなかった抽選のキーは省略する（下記「ルリ・友人の抽選結果」参照） | `ruri`: `ruri` / `none`、`friend`: `hotaru` / `urushi` / `none` を値に持つオブジェクト（例：`{"ruri":"ruri","friend":"none"}`） |
 | `companions_reroll_reason` | （**任意**・抽選の結果と違う内容を描いた場合のみ）結果を変えた理由（1文） | 文字列 |
 | `codex_review` | プロンプトの外部レビュー（[codexレビュー](codex_review.md)）の結果。値の対応は同ドキュメントのセクション7を正とする | `applied`（指摘を反映） / `not_applied`（指摘はあったが全て不採用） / `no_findings`（指摘なし） / `skipped`（レビューが行われなかった） |
-| `codex_findings` | （**任意**・`codex_review` が `applied` / `not_applied` のときのみ）外部レビューで受けた指摘を、採否にかかわらず1件ずつ記録した配列。各要素の `aspect`（観点のキー）・`summary`（一般化した1文）・`adopted`（反映したか）・`reject_reason`（不採用のときのみ）の入れ方は [codexレビュー](codex_review.md) セクション7を正とする。`no_findings` / `skipped` のときは省略（空配列は入れない） | オブジェクトの配列。`aspect` は `space_layers` / `space_scale` / `space_cues` / `layout_camera` / `structure_reference` / `ambiguity`、`reject_reason` は `excluded` / `guideline_conflict` / `fact_change` / `other` |
+| `codex_findings` | （**任意**・`codex_review` が `applied` / `not_applied` のときのみ）外部レビューで受けた指摘を、採否にかかわらず1件ずつ記録した配列。各要素の `aspect`（観点のキー）・`summary`（一般化した1文）・`adopted`（反映したか）・`reject_reason`（不採用のときのみ）の入れ方は [codexレビュー](codex_review.md) セクション7を正とする。生成した画像の評価を行った場合は、採用した指摘に `image_result`（画像に表れたか）と `image_note`（`partial` / `not_reflected` のときのみ）を書き足す（同セクション9）。`no_findings` / `skipped` のときは省略（空配列は入れない） | オブジェクトの配列。`aspect` は `space_layers` / `space_scale` / `space_cues` / `layout_camera` / `structure_reference` / `ambiguity`、`reject_reason` は `excluded` / `guideline_conflict` / `fact_change` / `other`、`image_result` は `reflected` / `partial` / `not_reflected` / `unclear` |
+| `codex_image_review` | 生成した画像の外部評価（[codexレビュー](codex_review.md) セクション9）を行ったか | `evaluated`（評価を受け取った） / `skipped`（評価が行われなかった） |
+| `codex_image_aspects` | （**任意**・`codex_image_review` が `evaluated` のときのみ）画像の見え方の評価。観点のキーごとに `level` と `note`（`fair` / `poor` のときのみ・一般化した1文）を持つ。評価者が返さなかった観点は省略する | キーは `space_layers` / `space_scale` / `space_cues` / `layout_camera`、`level` は `good` / `fair` / `poor` |
 | `regenerated_reason` | （**任意**・生成画像の確認で再生成した場合のみ）再生成した理由を1文で書く。**破綻が起きた所作**と、**どの手・指にどんな破綻があったか**の両方を含める（例：「指先にルリを止まらせた左手で、指が関節と逆向きに曲がっていた」）。`cloudinary_url` などほかのキーは採用した画像の値を入れる。再生成しなかった場合は省略（空文字列は入れない） | 文字列 |
 | `user_specified` | （**任意**）ユーザーが依頼で明示的に指定した主題・素材または可変要素（響モードのみ。指定が無ければ省略） | `subject` / `shot_size` / `camera_direction` / `outfit` / `scene_category` / `time_of_day` / `companions` の配列（例：`["subject","scene_category","time_of_day"]`） |
 | `prompt_digest` | プロンプトの要約（全文は重いので要点1〜2文のみ） | 文字列 |
@@ -151,6 +160,7 @@
   "companions": [],
   "companions_draw": { "ruri": "none", "friend": "none" },
   "codex_review": "no_findings",
+  "codex_image_review": "skipped",
   "prompt_digest": "大塚のクラフトビアバーで、卓上のジョッキに手を添える碧衣。"
 }
 ```
@@ -183,11 +193,16 @@
 | `user_specified` | 省略 | 省略 | 依頼で指定された主題・素材の `subject` と、可変要素のキー名の配列（指定が無ければ省略） |
 | `codex_review` | [画像生成ガイドライン](../../assets/image_guideline.md) セクション3の共通手順3（プロンプトのレビュー）の結果 | 同左 | 同左 |
 | `codex_findings` | 共通手順3のレビューで受けた指摘（`codex_review` が `applied` / `not_applied` のときのみ） | 同左 | 同左 |
+| `codex_image_review` / `codex_image_aspects` | 同セクション3の共通手順6（生成画像の評価）の結果 | 同左 | 同左 |
 | `regenerated_reason` | [画像生成ガイドライン](../../assets/image_guideline.md) セクション3の共通手順5（生成画像の確認）で再生成した場合のみ、その理由 | 同左 | 同左 |
 | `time_of_day` / `prompt_digest` | 各モードの分析とプロンプトから判断 | 同左 | 依頼が求める情景から判断 |
 
 - `companions` は、抽選結果を選び直した場合は**実際にプロンプトへ入れた内容**を使い、`none` は保存しません。
 - **LINE送信が失敗していても `originalUrl` が取得できていれば記録してください**。アップロードも失敗して URL が無い場合はスキップして構いません。
+
+## 記録の順序
+
+`image_logs` への記録は、LINE への送信と申し送りの記録を終えた後に行います。記録の直前に、[画像生成ガイドライン](../../assets/image_guideline.md) セクション3の共通手順6（生成画像の評価）を行い、その結果を含めて1回で記録してください（後から書き足す手段はありません）。**評価が行われなかった場合も、`codex_image_review` を `skipped` として記録は必ず残します**。
 
 ## 記録コマンド
 

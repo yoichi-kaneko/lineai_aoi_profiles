@@ -185,10 +185,11 @@ lineai_aoi_profiles/
 ├── prepare_interactive_run.sh # 対話起動（run_aoi_daily / run_aoi_scribe / run_aoi_weekly）の開始前処理
 ├── refresh_tmp.sh         # tmp/ ディレクトリのクリーンアップスクリプト
 ├── modes/                 # モード別設定（morning / noon / night / up_mountain / stay_mountain / off_mountain / scribe / talk / weekly）
-├── assets/                # 画像素材・生成ガイドライン（画像／山行構図／SNS投稿画像／結星の投影画像）・下描き用の3Dデータ
+├── assets/                # 画像素材・生成ガイドライン（画像／山行構図／SNS投稿画像／結星の投影画像と動画）・下描き用の3Dデータ
 │   ├── image_guideline*.md      # 画像生成ガイドライン（本体・山行構図・記述例集）
 │   ├── scribe_image_guideline.md # 綴葉のレポート画像
 │   ├── weekly_image_guideline.md # 結星の投影画像
+│   ├── weekly_video_guideline.md # 結星の投影画像から作る動画（モードへは未組み込み）
 │   ├── images/            # 生成時に添付する参考画像・設定資料
 │   ├── blockout/          # 下描き用の3Dデータ（部屋・人形）。現行の碧衣の手順からは参照しない
 │   ├── misc/              # ロゴなど、碧衣の手順からは参照しない素材
@@ -199,11 +200,12 @@ lineai_aoi_profiles/
 │   ├── cloudinary/        # Cloudinary 画像・音声アップロード
 │   ├── codex/             # Codex CLI による生成物レビュー（画像プロンプト・SNS本文）と、生成した画像の評価
 │   ├── firebase/          # Firebase / Firestore アクセス
+│   ├── gemini/            # Google Gemini 動画生成
 │   ├── geo/               # 点描画で描く座標の選択・集約（ローカル計算）
 │   ├── google_calendar/   # Google Calendar 予定取得・OAuth認証
 │   ├── google_drive/      # Google Drive ファイルダウンロード・OAuth認証
 │   ├── google_map/        # Google Maps API（ジオコーディング）
-│   ├── image/             # 画像へのQRコード埋め込み・緯度経度の点描画（ローカル画像処理）
+│   ├── image/             # 画像へのQRコード埋め込み・緯度経度の点描画・動画の先頭と末尾のフレーム作成（ローカル画像処理）
 │   ├── line/              # LINE メッセージ送信・画像ダウンロード
 │   ├── openai/            # OpenAI GPT 画像生成
 │   ├── openweather/       # OpenWeatherMap 天気予報取得
@@ -457,6 +459,18 @@ lineai_aoi_profiles/
 | 役割 | 碧衣のキャラクターに合わせた画像を生成する |
 | サービスURL | https://platform.openai.com |
 | スキル | `generate_gpt_image` → [SKILL.md](.claude/skills/generate_gpt_image/SKILL.md) |
+
+### Google Gemini API（動画生成・先行実装）
+
+| 項目 | 内容 |
+|------|------|
+| サービス名 | Google Gemini API（Gemini Omni 1.2 Flash） |
+| 役割 | 結星の投影画像から、天縫が星座を描き出していく10秒の動画（16:9・1280×720）を生成する。先頭のフレーム（投影前の画像）と末尾のフレーム（完成した画像）を渡し、その間の動きを作らせる |
+| サービスURL | https://ai.google.dev |
+| 実装 | `src/image/build_video_frames.ts`（先頭と末尾のフレームをローカルで作る）、`src/gemini/generate_video.ts`（動画を生成して `tmp/` へ保存する） |
+| 作り方 | [結星の動画生成ガイドライン](assets/weekly_video_guideline.md) |
+| 利用状況 | **部品とガイドラインを先行して用意したもので、現在これを呼ぶモード・フローはプロファイル側に存在しない**。結星モードへの組み込みは [issue #376](https://github.com/yoichi-kaneko/lineai_aoi_profiles/issues/376) で扱う |
+| 費用と上限 | 有料枠のキーが必要で、10秒の動画1本につき約0.7ドルかかる。プロジェクトの月額の上限に近づくと、429 で一時的に拒否されることがある。二重の課金を避けるため、CLI は自動で再試行しない。生成のあとの保存で失敗したときは、生成済みの動画の名前（Files API の `files/…`。約48時間で消える）をエラーに出す |
 
 ### OpenAI Codex CLI
 

@@ -15,7 +15,7 @@
 | `modes/` | 各モード固有の手順の順序と例外 |
 | `.claude/rules/` | 碧衣が常時適用する約束（キャラクター、利用者、メッセージ作法、制約） |
 | `.claude/docs/` | 碧衣が必要なときだけ読む判断手順とスキーマ |
-| `assets/` | 画像の生成ガイドラインと素材、下描き用の3Dデータ（`assets/blockout/`）。`assets/archives/` は旧版の保管用で、現行の手順からは参照しない |
+| `assets/` | 画像・動画の生成ガイドラインと素材、下描き用の3Dデータ（`assets/blockout/`）。`assets/archives/` は旧版の保管用で、現行の手順からは参照しない |
 | `.agents/skills/` | Claude Code と Codex が共有する開発 Skill の正本 |
 | `.claude/skills/` | 共有開発 Skill の生成物（直接編集しない）と、碧衣の実行用 Skill の定義 |
 | `src/`、`test/` | ローカルで動く CLI と判断処理、そのテスト。`test/` は `src/` のモジュール単位に合わせる |
@@ -60,6 +60,7 @@
 | 小夜の画像テーマの抽選 | `.claude/docs/night_image_theme.md` |
 | 綴葉のレポート画像 | `assets/scribe_image_guideline.md` |
 | 結星の投影画像 | `assets/weekly_image_guideline.md` |
+| 結星の投影画像から作る動画（モードへは未組み込み） | `assets/weekly_video_guideline.md`、`src/image/build_video_frames.ts`、`src/gemini/generate_video.ts` |
 | 生成時に添付する参考画像と設定資料 | `assets/images/` |
 | 下描き用の部屋と人形のデータ | `assets/blockout/`（書き方は同ディレクトリの `README.md`） |
 | 下描きの部品・描画・PNG 出力 | `src/blockout/`、`test/blockout/` |

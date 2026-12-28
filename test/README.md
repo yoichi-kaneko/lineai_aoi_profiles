@@ -45,6 +45,8 @@ test/
 │   ├── calendarDate.test.ts   # date（JST の暦日）の書き込み表現と読み取り範囲。東京・UTC の環境の組み合わせと旧表現の混在
 │   ├── has_log.test.ts        # run_logs の確認の引数解釈・mode の照合。記録と確認の環境が異なる場合
 │   └── get_docs.test.ts       # 取得条件の解釈（--type / --collection / 日付範囲）・type 絞り込み・出力整形
+├── gemini/
+│   └── generate_video.test.ts # 引数解釈・要求の組み立て（SDK はモック）・エラー本文の読み取り・失敗と時間切れの扱い
 ├── geo/
 │   ├── places.test.ts             # 候補の検証・同じ地点のまとめ・距離計算
 │   ├── cluster_places.test.ts     # ③集合化の統合・停止条件・代表地点・描画後の点の間隔
@@ -54,6 +56,7 @@ test/
 ├── google_calendar/
 │   └── get_events.test.ts     # 終日予定の最終日計算・日付検証・RFC3339 変換
 ├── image/
+│   ├── build_video_frames.test.ts # 動画の先頭・末尾フレームの引数解釈・切り抜き・暗くする範囲
 │   ├── embed_qr.test.ts       # QRコード埋め込みの引数解釈・アンカー座標・パス検証
 │   └── plot_locations.test.ts # 点描画の入力検証・投影・自動フィット・PNG の画素・パス検証
 ├── line/
@@ -141,6 +144,8 @@ CLI スクリプトをテスト対象にする場合は、`main()` の実行を
 - `src/util/download_image.ts`
 - `src/util/credentials.ts`
 - `src/util/google_oauth.ts`
+- `src/gemini/generate_video.ts`（SDK はモックし、要求の内容と失敗時の扱いまでを検査する。実際の生成は手動で確認する）
+- `src/image/build_video_frames.ts`
 - `src/image/embed_qr.ts`
 - `src/image/plot_locations.ts`
 - `src/geo/places.ts`

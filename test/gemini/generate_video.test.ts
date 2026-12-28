@@ -3,11 +3,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs
 import os from "os";
 import path from "path";
 
-const api = vi.hoisted(() => ({ create: vi.fn(), get: vi.fn(), download: vi.fn() }));
+const api = vi.hoisted(() => ({ create: vi.fn(), get: vi.fn() }));
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class {
     interactions = { create: api.create };
-    files = { get: api.get, download: api.download };
+    files = { get: api.get };
   },
 }));
 
@@ -96,7 +96,14 @@ describe("hasTimeForVideo", () => {
   });
 });
 
+/** 中断されるまで応答しない */
+const stalled = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason));
+  });
+
 describe("generateVideo", () => {
+  const download = vi.fn<typeof fetch>();
   let dir: string;
   let options: { prompt: string; imagePaths: string[]; outputPath: string };
 
@@ -115,13 +122,13 @@ describe("generateVideo", () => {
     };
     api.create.mockResolvedValue({ status: "completed", output_video: { uri: VIDEO_URI } });
     api.get.mockResolvedValue({ state: "ACTIVE" });
-    api.download.mockImplementation(async ({ downloadPath }: { downloadPath: string }) => {
-      writeFileSync(downloadPath, "video");
-    });
+    download.mockImplementation(async () => new Response("video"));
+    vi.stubGlobal("fetch", download);
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.resetAllMocks();
     rmSync(dir, { recursive: true, force: true });
   });
@@ -139,10 +146,11 @@ describe("generateVideo", () => {
     expect(request.response_format).toMatchObject({ aspect_ratio: "16:9", duration: "10s" });
     // 自動の再試行は二重の課金になりうる
     expect(requestOptions.maxRetries).toBe(0);
-    expect(api.download).toHaveBeenCalledWith({
-      file: "files/abc-123",
-      downloadPath: options.outputPath,
-    });
+    const [url, init] = download.mock.calls[0];
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/files/abc-123:download?alt=media",
+    );
+    expect(init?.headers).toEqual({ "x-goog-api-key": "test-key" });
     expect(result).toMatchObject({ savedPath: options.outputPath, bytes: 5 });
     expect(readFileSync(options.outputPath, "utf-8")).toBe("video");
   });
@@ -161,18 +169,40 @@ describe("generateVideo", () => {
   it("動画の処理に失敗したら、取得せずに失敗にする", async () => {
     api.get.mockResolvedValue({ state: "FAILED" });
     await expect(generateVideo(options)).rejects.toThrow(/動画の処理に失敗/);
-    expect(api.download).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
   });
 
   it("準備が時間内に終わらなければ打ち切る", async () => {
     api.get.mockResolvedValue({ state: "PROCESSING" });
     await expect(generateVideo({ ...options, timeoutMs: 1_000 })).rejects.toThrow(/時間内/);
-    expect(api.download).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
   });
 
-  it.each(["get", "download"] as const)("%s の応答が止まっても、時間内に打ち切る", async (step) => {
-    api[step].mockReturnValue(new Promise(() => {}));
+  it("取得の応答が止まっても、時間内に打ち切る", async () => {
+    api.get.mockImplementation(({ config }: { config: { abortSignal: AbortSignal } }) =>
+      stalled(config.abortSignal),
+    );
     await expect(generateVideo({ ...options, timeoutMs: 100 })).rejects.toThrow(/時間内/);
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("ダウンロードの応答が止まっても、時間内に打ち切る", async () => {
+    download.mockImplementation((_url, init) => stalled(init!.signal!));
+    await expect(generateVideo({ ...options, timeoutMs: 100 })).rejects.toThrow(/時間内/);
+    expect(existsSync(options.outputPath)).toBe(false);
+  });
+
+  it("生成のあとに失敗したら、理由とともに動画の名前を残す", async () => {
+    download.mockResolvedValueOnce(new Response("", { status: 503 }));
+    await expect(generateVideo(options)).rejects.toThrow(/files\/abc-123.*HTTP 503/);
+
+    const broken = new ReadableStream({ pull: (controller) => controller.error(new Error("切断")) });
+    download.mockResolvedValueOnce(new Response(broken));
+    await expect(generateVideo(options)).rejects.toThrow(/files\/abc-123.*切断/);
+
+    api.get.mockRejectedValueOnce(new Error("ECONNRESET"));
+    await expect(generateVideo(options)).rejects.toThrow(/files\/abc-123.*ECONNRESET/);
+    expect(existsSync(options.outputPath)).toBe(false);
   });
 
   it("キー・プロンプト・画像が揃わなければ、要求を送らない", async () => {

@@ -1,9 +1,9 @@
 import dotenv from "dotenv";
-import { mkdirSync, readFileSync, statSync } from "fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import path, { resolve } from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
-import { resolveInputPath } from "../image/plot_locations";
+import { resolveInputPath, resolveOutputPath } from "../image/plot_locations";
 import { hasTimeLeft } from "../util/run_deadline";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
@@ -19,6 +19,7 @@ const DEFAULT_TIMEOUT_MS = 480_000;
 const FILE_POLL_INTERVAL_MS = 3_000;
 /** 生成のあと、アップロード・確認・本文・送信・引き継ぎの記録のために残しておく時間 */
 const DELIVERY_RESERVE_MS = 420_000;
+const FILES_API_URL = "https://generativelanguage.googleapis.com/v1beta";
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -84,20 +85,24 @@ export function hasTimeForVideo(env: NodeJS.ProcessEnv, nowMs: number): boolean 
   return hasTimeLeft(env, DEFAULT_TIMEOUT_MS + DELIVERY_RESERVE_MS, nowMs);
 }
 
-/** 期限を過ぎたら待つのをやめる。SDK の取得とダウンロードは、応答が止まると終わらないため */
-async function withDeadline<T>(work: Promise<T>, deadline: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("動画の準備が時間内に終わりませんでした")),
-      Math.max(0, deadline - Date.now()),
-    );
+/**
+ * 生成済みの動画を保存する。SDK の `files.download` は、受信の途中で通信が切れたり
+ * 中断したりすると、呼び出し側で捕まえられない例外になるため使わない。
+ */
+async function downloadVideo(
+  name: string,
+  outputPath: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${FILES_API_URL}/${name}:download?alt=media`, {
+    headers: { "x-goog-api-key": apiKey },
+    signal,
   });
-  try {
-    return await Promise.race([work, expired]);
-  } finally {
-    clearTimeout(timer);
-  }
+  if (!response.ok) throw new Error(`動画を取得できませんでした（HTTP ${response.status}）`);
+  const video = Buffer.from(await response.arrayBuffer());
+  mkdirSync(path.dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, video);
 }
 
 export async function generateVideo(options: GenerateVideoOptions): Promise<GenerateVideoResult> {
@@ -145,18 +150,28 @@ export async function generateVideo(options: GenerateVideoOptions): Promise<Gene
   }
 
   const name = fileNameFromUri(uri);
-  for (;;) {
-    const file = await withDeadline(ai.files.get({ name }), deadline);
-    if (file.state === "ACTIVE") break;
-    if (file.state === "FAILED") throw new Error("動画の処理に失敗しました");
-    if (Date.now() + FILE_POLL_INTERVAL_MS > deadline) {
-      throw new Error("動画の準備が時間内に終わりませんでした");
+  const signal = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
+  try {
+    for (;;) {
+      const file = await ai.files.get({ name, config: { abortSignal: signal } });
+      if (file.state === "ACTIVE") break;
+      if (file.state === "FAILED") throw new Error("動画の処理に失敗しました");
+      if (Date.now() + FILE_POLL_INTERVAL_MS > deadline) {
+        throw new Error("動画の準備が時間内に終わりませんでした");
+      }
+      await new Promise((done) => setTimeout(done, FILE_POLL_INTERVAL_MS));
     }
-    await new Promise((done) => setTimeout(done, FILE_POLL_INTERVAL_MS));
+    await downloadVideo(name, outputPath, apiKey, signal);
+  } catch (error) {
+    // 課金は済んでいるため、作り直さずに取り出せるよう、動画の名前を残す
+    const reason = signal.aborted
+      ? "動画の取得が時間内に終わりませんでした"
+      : describeApiError(error);
+    throw new Error(
+      `生成の応答は返りましたが、動画を保存できませんでした（Files API の名前: ${name}）: ${reason}`,
+      { cause: error },
+    );
   }
-
-  mkdirSync(path.dirname(outputPath), { recursive: true });
-  await withDeadline(ai.files.download({ file: name, downloadPath: outputPath }), deadline);
 
   return {
     savedPath: outputPath,
@@ -201,7 +216,7 @@ async function main() {
   const result = await generateVideo({
     prompt: readFileSync(resolveInputPath(parsed.promptPath), "utf-8"),
     imagePaths: parsed.imagePaths.map((imagePath) => resolveInputPath(imagePath)),
-    outputPath: resolve(PROJECT_ROOT, "tmp", `gemini_video_${Date.now()}.mp4`),
+    outputPath: resolveOutputPath(`tmp/gemini_video_${Date.now()}.mp4`),
   });
   console.log(JSON.stringify(result));
 }

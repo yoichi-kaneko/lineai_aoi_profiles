@@ -7,7 +7,7 @@
 LINE AI アシスタント「碧衣（あおい）」のプロファイル、実行 Skill、外部 API クライアント、LINE Webhook を管理するリポジトリです。
 
 - `aoi.md`、`modes/`、`.claude/rules/`: 碧衣の全体の入口、日次・登山・SNS代筆・対話・週次（結星）の各モードの手順、常時適用する約束
-- `.claude/docs/`、`assets/`: 碧衣が必要なときだけ読む判断手順・スキーマと、画像の生成ガイドライン・素材・下描き用の3Dデータ（`assets/archives/` は履歴の保管用で、現行の参照先にしない）
+- `.claude/docs/`、`assets/`: 碧衣が必要なときだけ読む判断手順・スキーマと、画像・動画の生成ガイドライン・素材・下描き用の3Dデータ（`assets/archives/` は履歴の保管用で、現行の参照先にしない）
 - `.agents/skills/`: Claude Code と Codex が共有する開発 Skill の正本（`dev_ship_change` / `dev_apply_pr_review` / `dev_apply_todoist_request` / `dev_handle_renovate_pr` / `dev_bundle_renovate_prs`）
 - `.claude/skills/`: Claude Code が利用する Skill。共有開発 Skillは自動生成、日次実行 Skill はここで直接管理
 - `src/`: 外部 API クライアントなどの TypeScript 実装

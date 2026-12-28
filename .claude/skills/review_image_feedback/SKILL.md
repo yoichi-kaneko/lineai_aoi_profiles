@@ -239,7 +239,7 @@ pnpm exec tsx src/firebase/get_docs.ts "{dateFrom}" "{dateTo}" --type "scribe_ha
 4. **偶然で起こる確率を求める**: 次のコマンドは、対象 n 枚のうち登場が k 枚以下になる確率を返します。
 
    ```bash
-   node -e 'const [k,n,p]=process.argv.slice(1).map(Number);let c=(1-p)**n,s=c;for(let i=1;i<=k;i++){c*=(n-i+1)/i*p/(1-p);s+=c}console.log(s.toFixed(4))' {k} {n} {p}
+   node -e 'const [k,n,p]=process.argv.slice(1).map(Number);let l=n*Math.log(1-p),s=0;for(let i=0;i<=k;i++){s+=Math.exp(l);l+=Math.log((n-i)/(i+1)*p/(1-p))}console.log(s.toFixed(4))' {k} {n} {p}
    ```
 
    - 登場率が設計値より低いときは、この値をそのまま使います。

@@ -64,7 +64,7 @@
 | 下描き用の部屋と人形のデータ | `assets/blockout/`（書き方は同ディレクトリの `README.md`） |
 | 下描きの部品・描画・PNG 出力 | `src/blockout/`、`test/blockout/` |
 | 下描き用データの確認画面 | `viewer/`、`test/viewer/` |
-| 画像プロンプトの外部レビュー（codex）の依頼文 | `.claude/docs/codex_review.md` |
+| 画像プロンプトの外部レビューと、生成した画像の評価（codex）の依頼文 | `.claude/docs/codex_review.md` |
 | 画像生成ログとフィードバックのスキーマ | `.claude/docs/image_log_schema.md`、`.claude/docs/image_feedback_schema.md` |
 | ガイドラインの定期見直し | `.claude/skills/review_image_feedback/SKILL.md` |
 | 画像生成の処理 | `.claude/skills/generate_gpt_image/SKILL.md`、`src/openai/` |

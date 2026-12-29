@@ -104,8 +104,9 @@ DISABLE_TELEMETRY=1 npx -y skills@1.13.1 add nanaism/yomiyasu@v3.6.1 --skill yom
 
 - **置き場所は `.agents/skills/` だけにする**（`-a codex`）。`.claude/skills/` にも置くと、Claude Code が説明文を見て、対象外の文章（申し送り、Todoist のタスクなど）にも使うおそれがあるためです。
 - **`--copy` を付ける**。Windows のチェックアウトでも使えるよう、シンボリックリンクを作りません。
-- **ファイルを手元で書き換えない**。このリポジトリでの使い方は、Skill の中ではなく、それを読む側の手順に書きます。手元の変更と新しい版の有無は `npx -y skills@1.13.1 check` で確かめられます。
+- **ファイルを手元で書き換えない**。このリポジトリでの使い方は、Skill の中ではなく、それを読む側の手順に書きます。手元で変更していないかは `npx -y skills@1.13.1 check` で確かめられます。
 - **使うのは文章で書かれた手順だけ**。どちらの Skill も、スクリプト（lint など）は実行しません。そのため、実行環境に Python や uv は要りません。
+- **新しい版は、配布元のタグで確かめる**。`check` が見るのは `skills-lock.json` に記録したタグだけで、新しいタグが出ていても「最新」と表示します。`git ls-remote --tags --refs --sort=-v:refname https://github.com/{配布元}` か、配布元のリリースのページで確かめてください。
 - **版を上げたら、参照している見出しを確かめる**。`.claude/docs/message_proofreading.md` と `.claude/docs/codex_review.md` は、使う節を見出しで指しています。
 - **ライセンス**: 配布元の表記を [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) に載せます。Skill を追加・削除したときや、配布元の表記が変わったときは、同じ変更で更新します。
 - **レビュー**: 内容はレビューの対象外です（[レビュー方針](review-policy.md#サードパーティの-skill)）。Skill を追加・削除したときは、`AGENTS.md`、レビュー方針、`.coderabbit.yaml`、`.cursor/BUGBOT.md` の対象外の一覧も更新します。

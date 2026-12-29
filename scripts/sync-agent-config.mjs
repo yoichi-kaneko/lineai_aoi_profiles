@@ -87,7 +87,25 @@ function renderGeneratedFile(sourcePath, content) {
 }
 
 /**
- * `.agents/skills/` にあって `skillNames` に登録されていない Skill の名前を返す。
+ * `skills-lock.json`（`npx skills` が書く記録）に載っているサードパーティ Skill の名前を返す。
+ * 配布元のファイルをそのまま置くもので、`.claude/skills/` への同期と差分検査の対象にしない。
+ */
+function readThirdPartySkillNames() {
+  const lockPath = assertSafePath(
+    resolve(projectRoot, "skills-lock.json"),
+    "サードパーティ Skill の記録",
+  );
+  if (!existsSync(lockPath)) return [];
+
+  const { skills } = JSON.parse(readFileSync(lockPath, "utf8"));
+  if (skills === null || typeof skills !== "object" || Array.isArray(skills)) {
+    throw new Error("skills-lock.json の skills を読み取れません");
+  }
+  return Object.keys(skills);
+}
+
+/**
+ * `.agents/skills/` にあって、`skillNames` にも `skills-lock.json` にも載っていない Skill の名前を返す。
  * 同期・検査は登録名だけを辿るため、登録し忘れた正本は生成も差分検査もされないまま残る。
  * ドット始まりの項目とファイルは Skill ではないため数えない。
  */
@@ -98,22 +116,25 @@ function findUnregisteredSkillNames() {
   );
   if (!existsSync(sourceRoot)) return [];
 
+  const knownNames = new Set([...skillNames, ...readThirdPartySkillNames()]);
   return readdirSync(sourceRoot, { withFileTypes: true })
     .filter((entry) => !entry.name.startsWith("."))
     .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
     .map((entry) => entry.name)
-    .filter((name) => !skillNames.includes(name))
+    .filter((name) => !knownNames.has(name))
     .sort();
 }
 
 const unregisteredSkillNames = findUnregisteredSkillNames();
 if (unregisteredSkillNames.length > 0) {
-  console.error("skillNames に登録されていない共有 Skill の正本があります:");
+  console.error(
+    "skillNames にも skills-lock.json にも登録されていない Skill があります:",
+  );
   for (const name of unregisteredSkillNames) {
     console.error(`- .agents/skills/${name}`);
   }
   console.error(
-    "共有する Skill なら scripts/sync-agent-config.mjs の skillNames に加え、そうでなければ .agents/skills/ から外してください。",
+    "共有する Skill なら scripts/sync-agent-config.mjs の skillNames に加え、サードパーティの Skill なら npx skills で入れて skills-lock.json に記録し、どちらでもなければ .agents/skills/ から外してください。",
   );
   process.exit(1);
 }

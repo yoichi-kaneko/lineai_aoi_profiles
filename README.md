@@ -142,6 +142,8 @@ pnpm agent-config:sync   # 共有 Skill を Claude Code 向けに反映
 pnpm agent-config:check  # 正本と生成物の不一致を検出
 ```
 
+`.agents/skills/` には、サードパーティの Skill（`natural-japanese` と `yomiyasu`）も置いています。版は `skills-lock.json` に記録し、ファイルは直接編集しません。導入と更新の手順は [開発ガイド](docs/agent/development.md#サードパーティの-skill-の導入と更新) を参照してください。
+
 ## 4. アクティビティ駆動フレームワークについて
 
 碧衣の設計は、以下の2層で捉えると理解しやすくなります。
@@ -179,6 +181,8 @@ lineai_aoi_profiles/
 ├── README.md              # 本ファイル
 ├── aoi.md                 # 碧衣のプロファイル定義
 ├── package.json           # pnpm パッケージ管理（ルート）
+├── skills-lock.json       # サードパーティの Skill の配布元と版の記録（npx skills が書く）
+├── THIRD_PARTY_NOTICES.md # サードパーティの Skill のライセンス表記
 ├── .nvmrc                 # Node.js のバージョン正本（CI とクラウド環境のセットアップが参照）
 ├── deploy.sh              # EC2 のチェックアウト更新と pnpm 依存関係のインストール
 ├── send_daily_line.sh     # 碧衣の送信処理を実行するスクリプト
@@ -237,12 +241,14 @@ lineai_aoi_profiles/
 │   └── workflows/
 │       └── test.yml      # プッシュ時に pnpm test:all を実行する GitHub Actions（Node.js は .nvmrc に従う）
 ├── .agents/
-│   └── skills/            # Claude Code / Codex 共有の開発 Skill 正本
+│   └── skills/            # Claude Code / Codex 共有の開発 Skill 正本と、サードパーティの Skill
 │       ├── dev_ship_change/
 │       ├── dev_apply_pr_review/
 │       ├── dev_apply_todoist_request/
 │       ├── dev_handle_renovate_pr/
-│       └── dev_bundle_renovate_prs/
+│       ├── dev_bundle_renovate_prs/
+│       ├── natural-japanese/  # サードパーティの Skill（日本語の文章の確認）
+│       └── yomiyasu/          # サードパーティの Skill（日本語の文章の確認）
 ├── .codex/
 │   └── setup.sh           # Codex cloud セッション用の Node.js・依存関係セットアップ
 ├── .cursor/
@@ -604,7 +610,7 @@ Claude プロンプト層でも degradation を定義しています（[aoi_cons
 
 ## 9. ライセンスについて
 
-本プロジェクトは MIT License のもとで公開されています。
+本プロジェクトは MIT License のもとで公開されています。同梱しているサードパーティの Skill のライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
 
 ```
 MIT License

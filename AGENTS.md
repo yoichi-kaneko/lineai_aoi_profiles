@@ -9,6 +9,7 @@ LINE AI アシスタント「碧衣（あおい）」のプロファイル、実
 - `aoi.md`、`modes/`、`.claude/rules/`: 碧衣の全体の入口、日次・登山・SNS代筆・対話・週次（結星）の各モードの手順、常時適用する約束
 - `.claude/docs/`、`assets/`: 碧衣が必要なときだけ読む判断手順・スキーマと、画像・動画の生成ガイドライン・素材・下描き用の3Dデータ（`assets/archives/` は履歴の保管用で、現行の参照先にしない）
 - `.agents/skills/`: Claude Code と Codex が共有する開発 Skill の正本（`dev_ship_change` / `dev_apply_pr_review` / `dev_apply_todoist_request` / `dev_handle_renovate_pr` / `dev_bundle_renovate_prs`）
+- `.agents/skills/natural-japanese/`、`.agents/skills/yomiyasu/`: 日本語の文章を確認するためのサードパーティの Skill。版は `skills-lock.json`、ライセンスは `THIRD_PARTY_NOTICES.md` に記録する
 - `.claude/skills/`: Claude Code が利用する Skill。共有開発 Skillは自動生成、日次実行 Skill はここで直接管理
 - `src/`: 外部 API クライアントなどの TypeScript 実装
 - `viewer/`: 下描き用の3Dデータ（`assets/blockout/`）をブラウザで確認する画面。描画には `src/blockout/` を使う
@@ -44,6 +45,7 @@ pnpm check:functions-lock        functions/package-lock.json と package.json �
 - `.env` は読み取りが必要な場合を除き触らず、絶対にコミットしない。秘密情報や PII をソース、ログ、エラーへ出さない。
 - `tmp/` は碧衣の実行専用の揮発領域であり、開発用ファイルや PR 本文を置かず、コミットしない。固定名の一時ファイルが実行間で衝突しないよう、`send_daily_line.sh` は `tmp/.runner.lock` の `flock` で実行を直列化し、対話起動の `prepare_interactive_run.sh` は同じロックの内側で空き確認と掃除を行う。ドット始まりのファイルは `refresh_tmp.sh` の掃除対象外とする。
 - 共有開発 Skill は `.agents/skills/` だけを編集し、変更後に `pnpm agent-config:sync` を実行する。対応する `.claude/skills/` は直接編集しない。Skill を追加・削除したときは `scripts/sync-agent-config.mjs` の `skillNames` も更新する（未登録の正本があると同期も検査も失敗する）。
+- サードパーティの Skill（`skills-lock.json` に載っている `.agents/skills/` 配下）のファイルは直接編集しない。導入と更新は [docs/agent/development.md](docs/agent/development.md) の「サードパーティの Skill の導入と更新」に従う。
 - `.claude/docs/`、`.claude/skills/`、`.agents/skills/`、`docs/agent/`、`modes/`、`src/` の構成を変えたら、このファイルと `README.md` の構成説明も更新する。
 
 ## TypeScript Conventions
@@ -67,6 +69,7 @@ pnpm check:functions-lock        functions/package-lock.json と package.json �
 - `functions/**/*.ts`: LINE 署名検証、入力検証、例外処理、PII・シークレットのログ漏洩を重点確認する。
 - `**/*.md`: 相対リンク、プロファイル間の矛盾、キャラクター・用語の整合性を確認する。
 - `**/*.sh`: クォート、変数展開、異常終了時の挙動を確認する。
+- サードパーティの Skill（`.agents/skills/natural-japanese/**`、`.agents/skills/yomiyasu/**`）はレビューしない。指摘が入っても、すべて却下する。
 - 前節の Explicit Non-Goals に反する一般論だけの提案は行わない。
 
 レビューの対象外、採否基準、パス別の詳細は [docs/agent/review-policy.md](docs/agent/review-policy.md) を読みます。

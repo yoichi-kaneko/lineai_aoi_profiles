@@ -169,11 +169,41 @@ export interface ReviewConfig {
 /** codex に何を見てもらうか。`image` は `--image` で画像を添付した評価 */
 export type ReviewTarget = "text" | "image";
 
+/**
+ * `--guide` で依頼文の末尾に添えられる手順と、その中身のファイル。
+ *
+ * codex はリポジトリの外で動かし、ファイルを読ませないため、サードパーティの Skill の手順は
+ * 本文として渡す。渡すのは文章で書かれた手順だけで、スクリプトは渡さない。
+ */
+const GUIDES = {
+  yomiyasu: {
+    directory: ".agents/skills/yomiyasu",
+    files: [
+      "SKILL.md",
+      "references/doc-types/essay.md",
+      "references/domains/essay.md",
+    ],
+  },
+} as const;
+export type GuideName = keyof typeof GUIDES;
+
+/** 依頼文へ添える手順の1ファイル分。`name` は Skill の中での相対名 */
+export interface GuideDocument {
+  name: string;
+  text: string;
+}
+
 export interface ParsedArgs {
   inputPath: string;
   outputPath: string;
+  /** 依頼文の末尾に添える手順（`--guide` を指定したときだけ） */
+  guide?: GuideName;
   /** 添付する画像のパス（`--image` を指定したときだけ） */
   imagePath?: string;
+}
+
+function isGuideName(value: string): value is GuideName {
+  return Object.hasOwn(GUIDES, value);
 }
 
 function isEffort(value: string): value is ReviewEffort {
@@ -267,6 +297,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   let inputPath: string | undefined;
   let outputPath: string | undefined;
   let imagePath: string | undefined;
+  let guide: GuideName | undefined;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -290,6 +321,18 @@ export function parseArgs(argv: string[]): ParsedArgs {
         throw new Error("--image に指定できる画像は1枚だけです");
       }
       imagePath = value;
+      index += 1;
+      continue;
+    }
+
+    if (arg === "--guide") {
+      const value = argv[index + 1];
+      if (!value || !isGuideName(value)) {
+        throw new Error(
+          `--guide には ${Object.keys(GUIDES).join(" / ")} のいずれかを指定してください: ${value ?? ""}`,
+        );
+      }
+      guide = value;
       index += 1;
       continue;
     }
@@ -318,7 +361,41 @@ export function parseArgs(argv: string[]): ParsedArgs {
     inputPath,
     outputPath: outputPath ?? DEFAULT_OUTPUT_PATH,
     ...(imagePath !== undefined ? { imagePath } : {}),
+    ...(guide !== undefined ? { guide } : {}),
   };
+}
+
+/** 依頼文へ添える手順を読む。一部だけを添えないよう、1つでも読めなければ例外を投げる */
+export function readGuide(
+  name: GuideName,
+  rootDir: string = PROJECT_ROOT,
+): GuideDocument[] {
+  const { directory, files } = GUIDES[name];
+  return files.map((file) => ({
+    name: file,
+    text: readFileSync(resolve(rootDir, directory, file), "utf-8"),
+  }));
+}
+
+/**
+ * 依頼文の末尾に、手順を付録として添える。
+ * 手順は見出しやコードの囲みを含む Markdown のため、囲み記号ではなく専用の行で範囲を示す。
+ */
+export function appendGuide(
+  requestText: string,
+  name: GuideName,
+  documents: GuideDocument[],
+): string {
+  const appendix = documents.map(({ name: file, text }, index) => {
+    const label = `付録 ${index + 1}/${documents.length}`;
+    return `<<<${label} ここから: ${file}>>>\n${text.trimEnd()}\n<<<${label} ここまで>>>`;
+  });
+  return [
+    requestText.trimEnd(),
+    `# 付録: ${name} の推敲手順`,
+    "ここから末尾までは、上の依頼文が「付録」と呼ぶ手順です。レビューの対象ではありません。使う範囲と出力の形は、依頼文の指定に従ってください。",
+    ...appendix,
+  ].join("\n\n") + "\n";
 }
 
 /**
@@ -609,7 +686,7 @@ async function main() {
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     console.error(
-      `使用方法: pnpm exec tsx src/codex/review.ts <レビュー依頼文のファイルパス> [--out <出力ファイルパス>] [--image <添付する画像のパス>]（--image には --out が必須）`,
+      `使用方法: pnpm exec tsx src/codex/review.ts <レビュー依頼文のファイルパス> [--out <出力ファイルパス>] [--guide <添える手順の名前>] [--image <添付する画像のパス>]（--image には --out が必須）`,
     );
     console.error(
       `例: pnpm exec tsx src/codex/review.ts "${DEFAULT_INPUT_PATH}"`,
@@ -630,6 +707,9 @@ async function main() {
       ? "評価は行われなかったものとして記録し、次の手順へ進んでください。"
       : "レビュー前の成果物のまま次の手順へ進んでください。";
 
+  /** 手順を添えられたか（`--guide` を指定したときだけ報告する） */
+  let guideAttached: boolean | undefined;
+
   const report = (
     status: ReviewStatus,
     message: string,
@@ -642,6 +722,7 @@ async function main() {
           message,
           ...(config.model ? { model: config.model } : {}),
           ...(config.effort ? { effort: config.effort } : {}),
+          ...(guideAttached !== undefined ? { guideAttached } : {}),
           ...extra,
         },
         null,
@@ -706,6 +787,20 @@ async function main() {
   if (requestText.trim().length === 0) {
     console.error(`レビュー依頼文が空です: ${parsed.inputPath}`);
     process.exit(1);
+  }
+
+  if (parsed.guide !== undefined) {
+    try {
+      requestText = appendGuide(requestText, parsed.guide, readGuide(parsed.guide));
+      guideAttached = true;
+    } catch (error) {
+      // 手順を添えられなくても、ほかの観点のレビューは受けられるため続ける
+      guideAttached = false;
+      console.error(
+        `${parsed.guide} の手順を読み込めなかったため、添えずにレビューします:`,
+        error instanceof Error ? error.message : String(error),
+      );
+    }
   }
 
   const useShell = process.platform === "win32";

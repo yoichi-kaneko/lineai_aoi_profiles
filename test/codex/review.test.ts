@@ -10,6 +10,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  appendGuide,
   appendStderrTail,
   buildChildEnv,
   buildCodexArgs,
@@ -17,6 +18,7 @@ import {
   formatStderrForReport,
   hasTimeForImageReview,
   parseArgs,
+  readGuide,
   resolveConfig,
   resolveImageFile,
 } from "../../src/codex/review.js";
@@ -77,6 +79,74 @@ describe("codex/review", () => {
       expect(() => parseArgs(["tmp/in.md", "--image", "tmp/a.png"])).toThrow(
         "--out で別の出力先",
       );
+    });
+  });
+
+  describe("--guide", () => {
+    it("添える手順の名前を受け取る", () => {
+      expect(parseArgs(["tmp/in.md", "--guide", "yomiyasu"])).toEqual({
+        inputPath: "tmp/in.md",
+        outputPath: "tmp/codex_review_result.md",
+        guide: "yomiyasu",
+      });
+    });
+
+    it("値が無い場合と、用意していない名前を拒否する", () => {
+      expect(() => parseArgs(["tmp/in.md", "--guide"])).toThrow("--guide");
+      expect(() => parseArgs(["tmp/in.md", "--guide", "--out", "tmp/out.md"])).toThrow(
+        "--guide",
+      );
+      // オブジェクトが元から持つ名前を、用意した手順と取り違えない
+      for (const name of ["natural-japanese", "constructor", "toString"]) {
+        expect(() => parseArgs(["tmp/in.md", "--guide", name])).toThrow("yomiyasu");
+      }
+    });
+  });
+
+  describe("readGuide", () => {
+    let rootDir: string;
+
+    beforeEach(() => {
+      rootDir = mkdtempSync(join(tmpdir(), "guide-"));
+    });
+
+    afterEach(() => {
+      rmSync(rootDir, { recursive: true, force: true });
+    });
+
+    it("リポジトリに置いた yomiyasu の手順と、エッセイ向けの参照ファイルを読む", () => {
+      const documents = readGuide("yomiyasu");
+      expect(documents.map((document) => document.name)).toEqual([
+        "SKILL.md",
+        "references/doc-types/essay.md",
+        "references/domains/essay.md",
+      ]);
+      // 依頼文（.claude/docs/codex_review.md のセクション6）が名指しする見出し
+      expect(documents[0].text).toContain("## 1. 基本原則");
+      expect(documents[0].text).toContain("### Step 2: 上から読み、1か所ずつ直す");
+      expect(documents[0].text).toContain("## 3. 出力フォーマット");
+    });
+
+    it("1つでも読めなければ例外を投げる（一部だけを添えない）", () => {
+      const skillDir = join(rootDir, ".agents/skills/yomiyasu");
+      mkdirSync(skillDir, { recursive: true });
+      writeFileSync(join(skillDir, "SKILL.md"), "手順");
+      expect(() => readGuide("yomiyasu", rootDir)).toThrow();
+    });
+  });
+
+  describe("appendGuide", () => {
+    it("依頼文の後ろに、レビューの対象ではないと断って手順を添える", () => {
+      const text = appendGuide("# レビュー依頼\n\n本文\n", "yomiyasu", [
+        { name: "SKILL.md", text: "手順の本文\n" },
+        { name: "references/a.md", text: "参照の本文" },
+      ]);
+      expect(text.startsWith("# レビュー依頼\n\n本文\n")).toBe(true);
+      expect(text).toContain("# 付録: yomiyasu の推敲手順");
+      expect(text).toContain("レビューの対象ではありません");
+      expect(text.indexOf("手順の本文")).toBeLessThan(text.indexOf("参照の本文"));
+      expect(text).toContain("<<<付録 1/2 ここから: SKILL.md>>>\n手順の本文\n<<<付録 1/2 ここまで>>>");
+      expect(text).toContain("<<<付録 2/2 ここから: references/a.md>>>\n参照の本文\n<<<付録 2/2 ここまで>>>");
     });
   });
 

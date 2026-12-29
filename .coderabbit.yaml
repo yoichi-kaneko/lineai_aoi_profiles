@@ -6,6 +6,9 @@ reviews:
     - "!node_modules/**"
     - "!functions/dist/**"
     - "!tmp/**"
+    # サードパーティの Skill（docs/agent/review-policy.md）
+    - "!.agents/skills/natural-japanese/**"
+    - "!.agents/skills/yomiyasu/**"
   path_instructions:
     - path: "**/*"
       instructions: |

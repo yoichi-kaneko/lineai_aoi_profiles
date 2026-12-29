@@ -16,7 +16,7 @@
 | `.claude/rules/` | 碧衣が常時適用する約束（キャラクター、利用者、メッセージ作法、制約） |
 | `.claude/docs/` | 碧衣が必要なときだけ読む判断手順とスキーマ |
 | `assets/` | 画像・動画の生成ガイドラインと素材、下描き用の3Dデータ（`assets/blockout/`）。`assets/archives/` は旧版の保管用で、現行の手順からは参照しない |
-| `.agents/skills/` | Claude Code と Codex が共有する開発 Skill の正本 |
+| `.agents/skills/` | Claude Code と Codex が共有する開発 Skill の正本と、サードパーティの Skill（`skills-lock.json` に載っているもの。直接編集しない） |
 | `.claude/skills/` | 共有開発 Skill の生成物（直接編集しない）と、碧衣の実行用 Skill の定義 |
 | `src/`、`test/` | ローカルで動く CLI と判断処理、そのテスト。`test/` は `src/` のモジュール単位に合わせる |
 | `viewer/` | 下描き用の3Dデータをブラウザで確認する画面。データの検証と描画は `src/blockout/` を使い、ここには画面の操作だけを置く。テストは `test/viewer/` に置く |
@@ -75,13 +75,36 @@
 | 変更内容 | 主な編集先 |
 |---|---|
 | 開発 Skill（Claude Code と Codex で共有） | `.agents/skills/{skill_name}/`。Skill を追加・削除したときは `scripts/sync-agent-config.mjs` の `skillNames` も更新する |
+| サードパーティの Skill | 直接編集せず、下の「サードパーティの Skill の導入と更新」に従って入れ直す |
 | 碧衣の実行用 Skill の定義 | `.claude/skills/{skill_name}/SKILL.md` |
 | Skill の実装とテスト | `src/{module}/`、`test/{module}/` |
 | LINE Webhook | `functions/src/`、`functions/test/` |
 | Firestore の `notes` の `type` | `src/firebase/noteTypes.ts`（値と説明の正本）。Webhook が扱う値は `functions/src/firebase/noteTypes.ts` にも置き、Webhook が書き込む値がルートと一致することを `test/firebase/noteTypes.test.ts` で確かめる |
 | 開発・検査用の処理 | `scripts/`、`test/scripts/` |
 
-共有 Skill の `.claude/skills/` 側は生成物です。正本を編集して `pnpm agent-config:sync` を実行し、`pnpm agent-config:check` で一致を確認します。`.agents/skills/` に `skillNames` へ登録していないディレクトリがあると、同期も検査も失敗します。
+共有 Skill の `.claude/skills/` 側は生成物です。正本を編集して `pnpm agent-config:sync` を実行し、`pnpm agent-config:check` で一致を確認します。`.agents/skills/` に、`skillNames` にも `skills-lock.json` にも載っていないディレクトリがあると、同期も検査も失敗します。
+
+### サードパーティの Skill の導入と更新
+
+配布元の Skill は [`skills`](https://github.com/vercel-labs/skills) の CLI で入れ、ファイルと `skills-lock.json`（配布元・版・コミット・内容のハッシュ）を一緒にコミットします。EC2 やクラウドセッションは、チェックアウトするだけで同じ版を使えます。
+
+| Skill | 配布元 | 用途 |
+|---|---|---|
+| `natural-japanese` | [coji/natural-japanese](https://github.com/coji/natural-japanese) | 日本語の文章の確認 |
+| `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | 日本語の文章の確認 |
+
+導入するときも版を上げるときも、タグを指定して次の形で実行します。
+
+```bash
+DISABLE_TELEMETRY=1 npx -y skills@1.13.1 add coji/natural-japanese@v2.0.0 --skill natural-japanese -a codex --copy --no-gitignore -y
+DISABLE_TELEMETRY=1 npx -y skills@1.13.1 add nanaism/yomiyasu@v3.6.1 --skill yomiyasu -a codex --copy --no-gitignore -y
+```
+
+- **置き場所は `.agents/skills/` だけにする**（`-a codex`）。`.claude/skills/` にも置くと、Claude Code が説明文を見て、対象外の文章（申し送り、Todoist のタスクなど）にも使うおそれがあるためです。
+- **`--copy` を付ける**。Windows のチェックアウトでも使えるよう、シンボリックリンクを作りません。
+- **ファイルを手元で書き換えない**。このリポジトリでの使い方は、Skill の中ではなく、それを読む側の手順に書きます。手元の変更と新しい版の有無は `npx -y skills@1.13.1 check` で確かめられます。
+- **ライセンス**: 配布元の表記を [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) に載せます。Skill を追加・削除したときや、配布元の表記が変わったときは、同じ変更で更新します。
+- **レビュー**: 内容はレビューの対象外です（[レビュー方針](review-policy.md#サードパーティの-skill)）。Skill を追加・削除したときは、`AGENTS.md`、レビュー方針、`.coderabbit.yaml`、`.cursor/BUGBOT.md` の対象外の一覧も更新します。
 
 ## TypeScript 実装
 

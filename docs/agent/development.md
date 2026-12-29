@@ -38,6 +38,7 @@
 | 入山・山小屋到着・下山 | `modes/up_mountain.md`、`modes/stay_mountain.md`、`modes/off_mountain.md`。3モードと望の山行判定に共通する手順は `.claude/docs/mountain_notice_guide.md` |
 | 響（LINE での呼びかけへの応答） | `modes/talk.md` |
 | 週次（結星） | `modes/weekly.md` |
+| LINE の本文を送る前の確認 | `.claude/docs/message_proofreading.md`（呼び出しは `aoi.md` の「共通ステップ：LINE本文の確認」と各モードの送信の手順） |
 | モード横断の実行手順とスキーマ | `.claude/docs/*.md` |
 
 プロファイルには現在有効な判断材料だけを書きます。移行や仕様変更の経緯は追記しません。
@@ -48,6 +49,7 @@
 |---|---|
 | 代筆の手順 | `modes/scribe.md` |
 | 投稿本文の作法 | `.claude/rules/aoi_messaging.md` の「SNS宛（destination: sns）」 |
+| 投稿本文の外部レビュー（codex）の依頼文 | `.claude/docs/codex_review.md` の観点セット `scribe_post`。依頼文に添える yomiyasu の手順のファイルは `src/codex/review.ts` |
 | 活動記録の読み解き | `.claude/docs/yamap_activity_guide.md`（取得は `fetch_yamap_activity` Skill と `src/yamap/`） |
 | レポート画像 | `assets/scribe_image_guideline.md`（QR コードの埋め込みは `embed_qr_code` Skill と `src/image/embed_qr.ts`） |
 | 投稿の処理 | `.claude/skills/post_twitter/SKILL.md`、`src/twitter/` |
@@ -90,8 +92,8 @@
 
 | Skill | 配布元 | 用途 |
 |---|---|---|
-| `natural-japanese` | [coji/natural-japanese](https://github.com/coji/natural-japanese) | 日本語の文章の確認 |
-| `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | 日本語の文章の確認 |
+| `natural-japanese` | [coji/natural-japanese](https://github.com/coji/natural-japanese) | LINE の本文を送る前の確認（`.claude/docs/message_proofreading.md`） |
+| `yomiyasu` | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | X の投稿本文の codex レビュー（`.claude/docs/codex_review.md` の `scribe_post`） |
 
 導入するときも版を上げるときも、タグを指定して次の形で実行します。
 
@@ -103,6 +105,8 @@ DISABLE_TELEMETRY=1 npx -y skills@1.13.1 add nanaism/yomiyasu@v3.6.1 --skill yom
 - **置き場所は `.agents/skills/` だけにする**（`-a codex`）。`.claude/skills/` にも置くと、Claude Code が説明文を見て、対象外の文章（申し送り、Todoist のタスクなど）にも使うおそれがあるためです。
 - **`--copy` を付ける**。Windows のチェックアウトでも使えるよう、シンボリックリンクを作りません。
 - **ファイルを手元で書き換えない**。このリポジトリでの使い方は、Skill の中ではなく、それを読む側の手順に書きます。手元の変更と新しい版の有無は `npx -y skills@1.13.1 check` で確かめられます。
+- **使うのは文章で書かれた手順だけ**。どちらの Skill も、スクリプト（lint など）は実行しません。そのため、実行環境に Python や uv は要りません。
+- **版を上げたら、参照している見出しを確かめる**。`.claude/docs/message_proofreading.md` と `.claude/docs/codex_review.md` は、使う節を見出しで指しています。
 - **ライセンス**: 配布元の表記を [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) に載せます。Skill を追加・削除したときや、配布元の表記が変わったときは、同じ変更で更新します。
 - **レビュー**: 内容はレビューの対象外です（[レビュー方針](review-policy.md#サードパーティの-skill)）。Skill を追加・削除したときは、`AGENTS.md`、レビュー方針、`.coderabbit.yaml`、`.cursor/BUGBOT.md` の対象外の一覧も更新します。
 

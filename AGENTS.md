@@ -9,7 +9,7 @@ LINE AI アシスタント「碧衣（あおい）」のプロファイル、実
 - `aoi.md`、`modes/`、`.claude/rules/`: 碧衣の全体の入口、日次・登山・SNS代筆・対話・週次（結星）の各モードの手順、常時適用する約束
 - `.claude/docs/`、`assets/`: 碧衣が必要なときだけ読む判断手順・スキーマと、画像・動画の生成ガイドライン・素材・下描き用の3Dデータ（`assets/archives/` は履歴の保管用で、現行の参照先にしない）
 - `.agents/skills/`: Claude Code と Codex が共有する開発 Skill の正本（`dev_ship_change` / `dev_apply_pr_review` / `dev_apply_todoist_request` / `dev_handle_renovate_pr` / `dev_bundle_renovate_prs`）
-- `.agents/skills/natural-japanese/`、`.agents/skills/yomiyasu/`: 日本語の文章を確認するためのサードパーティの Skill。版は `skills-lock.json`、ライセンスは `THIRD_PARTY_NOTICES.md` に記録する
+- `.agents/skills/natural-japanese/`、`.agents/skills/yomiyasu/`: 日本語の文章を確認するためのサードパーティの Skill（前者は LINE の本文、後者は X の投稿本文の codex レビューで、文章の手順だけを使う）。版は `skills-lock.json`、ライセンスは `THIRD_PARTY_NOTICES.md` に記録する
 - `.claude/skills/`: Claude Code が利用する Skill。共有開発 Skillは自動生成、日次実行 Skill はここで直接管理
 - `src/`: 外部 API クライアントなどの TypeScript 実装
 - `viewer/`: 下描き用の3Dデータ（`assets/blockout/`）をブラウザで確認する画面。描画には `src/blockout/` を使う

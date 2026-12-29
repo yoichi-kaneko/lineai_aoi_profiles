@@ -1,0 +1,23 @@
+{
+  "skills": {
+    "natural-japanese": {
+      "commit": "1fb57128a2f0d160e61320154226fdc86343ee2a",
+      "computedHash": "40683c3c92259a33ba7e52cd5c65311de55103a4c9275ab832408704a6b6e81b",
+      "installMode": "copy",
+      "ref": "v2.0.0",
+      "skillPath": "skills/natural-japanese/SKILL.md",
+      "source": "coji/natural-japanese",
+      "sourceType": "github"
+    },
+    "yomiyasu": {
+      "commit": "c39bffbcac7461f8d93c4f7c0c379d691ad947bc",
+      "computedHash": "d2a5acbaea86ee04c6806001a19314609bc8204b1b26bb59b4d6397eb5356234",
+      "installMode": "copy",
+      "ref": "v3.6.1",
+      "skillPath": "skills/yomiyasu/SKILL.md",
+      "source": "nanaism/yomiyasu",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

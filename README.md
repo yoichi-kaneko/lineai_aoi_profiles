@@ -247,8 +247,8 @@ lineai_aoi_profiles/
 │       ├── dev_apply_todoist_request/
 │       ├── dev_handle_renovate_pr/
 │       ├── dev_bundle_renovate_prs/
-│       ├── natural-japanese/  # サードパーティの Skill（日本語の文章の確認）
-│       └── yomiyasu/          # サードパーティの Skill（日本語の文章の確認）
+│       ├── natural-japanese/  # サードパーティの Skill（LINE の本文を送る前の確認に使う）
+│       └── yomiyasu/          # サードパーティの Skill（X の投稿本文の codex レビューに使う）
 ├── .codex/
 │   └── setup.sh           # Codex cloud セッション用の Node.js・依存関係セットアップ
 ├── .cursor/
@@ -270,6 +270,7 @@ lineai_aoi_profiles/
     │   ├── image_feedback_schema.md  # image_feedback（画像フィードバック）のスキーマ・パース仕様
     │   ├── line_send_fallback.md     # LINE 送信失敗時の Firestore 退避
     │   ├── long_sleep_execution.md   # 長時間 sleep の実行方法
+    │   ├── message_proofreading.md   # LINE の本文を送る前の確認
     │   ├── mountain_forecast_point.md # 登山予定の予報地点の決め方と、forecast_point によるモード間の引き継ぎ
     │   ├── mountain_notice_guide.md  # 山行連絡モード（門灯・継灯・帰灯）と望の山行判定の共通手順
     │   ├── night_image_theme.md      # 小夜モードの画像テーマ抽選
@@ -491,6 +492,8 @@ lineai_aoi_profiles/
 備考: 画像生成エンジンが OpenAI の GPT Image であるため、同じ提供元のモデルにプロンプトを読ませて指摘を受けます。碧衣の肖像（小夜・帰灯・響）と結星の投影画像のプロンプトは、空間の表現（奥行きの層・距離感・広がり）を重点に、位置関係や構成の矛盾も含めて見てもらいます。このレビューでレビュアーが読むのはプロンプトの文面だけです。小夜・帰灯・響で受けた指摘は `image_logs` の `codex_findings` に残し、`review_image_feedback`（柱C）が繰り返しを集約してガイドラインと依頼文の修正案にします。
 
 小夜・帰灯・響では、LINE への送信と申し送りの記録を終えた後に、**生成した画像も1枚添付して評価**を受け取り、`image_logs` の `codex_image_review` などに残します。評価は記録だけに使い、画像の作り直しや再送はしません。画像の送信先は、画像を生成している OpenAI と同じ提供元です。この評価だけを止める場合は `.env` の `CODEX_IMAGE_REVIEW_ENABLED` を `false` にします。
+
+SNS投稿本文のレビューでは、サードパーティの Skill **yomiyasu** の推敲手順を依頼文に添え、日本語の読みやすさも見てもらいます。LINE の本文は codex へ渡さず、碧衣自身が **natural-japanese** の手順で読み直します（[LINE の本文を送る前の確認](.claude/docs/message_proofreading.md)）。
 
 レビュー観点と依頼文の組み立ては [codexレビュー](.claude/docs/codex_review.md) を正とします。**任意の工程**であり、codex が未導入・未認証・時間切れのいずれでもレビューがスキップされるだけで、碧衣の処理は止まりません。
 

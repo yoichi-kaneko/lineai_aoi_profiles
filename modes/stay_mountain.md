@@ -49,7 +49,7 @@ Firestore ドキュメントの `type` ごとの意味は [../src/firebase/noteT
 このモードでは、**`send_line_text` スキルを `group` 宛てで呼び出します**（`user` への送信は行いません）。
 
 - **destination**: `group`
-- **message**: ステップ2で作成したメッセージ本文のみ。
+- **message**: ステップ2で作成したメッセージ本文のみ。送る前に、[aoi.md の「共通ステップ：LINE本文の確認」](../aoi.md) を行う。
 - 送信手順は [`send_line_text` スキル](../.claude/skills/send_line_text/SKILL.md) の SKILL.md に従う。
 
 ### ステップ4：Firestoreへの記録

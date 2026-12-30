@@ -62,6 +62,7 @@
 | `companions` | ルリ／デジタル上の友人（蛍・漆）の登場有無（配列。いなければ `[]`）。ガイドライン セクション6・7の `random_choice` 2本の結果を配列へ正規化して記録する | `[]` / `["ruri"]` / `["hotaru"]` / `["urushi"]` / `["ruri","hotaru"]` / `["ruri","urushi"]` |
 | `companions_draw` | （**任意**・ルリ／友人の抽選を1本以上引いた場合のみ）抽選で引いた結果そのもの。引かなかった抽選のキーは省略する（下記「ルリ・友人の抽選結果」参照） | `ruri`: `ruri` / `none`、`friend`: `hotaru` / `urushi` / `none` を値に持つオブジェクト（例：`{"ruri":"ruri","friend":"none"}`） |
 | `companions_reroll_reason` | （**任意**・抽選の結果と違う内容を描いた場合のみ）結果を変えた理由（1文） | 文字列 |
+| `selfie_draw` | （**任意**・自撮り棒の画の抽選を引いた場合のみ）抽選で引いた結果そのもの（下記「自撮り棒の画の抽選結果」参照） | `selfie` / `none` |
 | `codex_review` | プロンプトの外部レビュー（[codexレビュー](codex_review.md)）の結果。値の対応は同ドキュメントのセクション7を正とする | `applied`（指摘を反映） / `not_applied`（指摘はあったが全て不採用） / `no_findings`（指摘なし） / `skipped`（レビューが行われなかった） |
 | `codex_findings` | （**任意**・`codex_review` が `applied` / `not_applied` のときのみ）外部レビューで受けた指摘を、採否にかかわらず1件ずつ記録した配列。各要素の `aspect`（観点のキー）・`summary`（一般化した1文）・`adopted`（反映したか）・`reject_reason`（不採用のときのみ）の入れ方は [codexレビュー](codex_review.md) セクション7を正とする。生成した画像の評価を行った場合は、採用した指摘に `image_result`（画像に表れたか）と `image_note`（`partial` / `not_reflected` のときのみ）を書き足す（同セクション9）。`no_findings` / `skipped` のときは省略（空配列は入れない） | オブジェクトの配列。`aspect` は `space_layers` / `space_scale` / `space_cues` / `layout_camera` / `structure_reference` / `ambiguity`、`reject_reason` は `excluded` / `guideline_conflict` / `fact_change` / `other`、`image_result` は `reflected` / `partial` / `not_reflected` / `unclear` |
 | `codex_image_review` | 生成した画像の外部評価（[codexレビュー](codex_review.md) セクション9）を行ったか | `evaluated`（評価を受け取った） / `skipped`（評価が行われなかった） |
@@ -174,6 +175,14 @@
 - シーンと噛み合わないなどの理由で結果と違う内容を描いた場合は、`companions_draw` には**最初に引いた結果**を残し、`companions` に実際に描いた内容を、`companions_reroll_reason` に変えた理由を入れます。結果どおりに描いた場合は `companions_reroll_reason` を省略します（空文字列は入れません）。
 - 集計での扱いは [review_image_feedback](../skills/review_image_feedback/SKILL.md) のステップ3を正とします。
 
+### 自撮り棒の画の抽選結果（`selfie_draw`）
+[画像生成ガイドライン](../../assets/image_guideline.md) セクション8③の **自撮り棒の画** の抽選を引いた日に、`random_choice` の出力の `selected` をそのまま入れます。頻度が設計どおりかを後から確かめるための記録です。
+
+- `none` を引いた日も省かずに残します。条件を満たさず抽選を引かなかった日は、キーごと省略します。引き忘れた場合も省略し、値を推測で埋めないでください。
+- 自撮り棒の画として描いた日は、`prompt_digest` にもその旨を含めます（例：「稜線を背に、自撮り棒で自分とルリを撮る碧衣。」）。
+- 響モードで自撮りの画を明示的に指定された場合は、抽選を引かないため `selfie_draw` を省略します。この指定で構図2軸の選択肢が絞られるため、`user_specified` には `shot_size` と `camera_direction` を含めてください。
+- 集計での扱いは [review_image_feedback](../skills/review_image_feedback/SKILL.md) のステップ3を正とします。
+
 ## モード別の値
 
 記録するのは**画像を生成したモードだけ**です（生成をスキップした場合はログも記録しません）。モードごとに固定・既定となる値は次のとおりです。
@@ -189,6 +198,7 @@
 | `companions` | ルリ・友人（蛍・漆）の抽選結果を正規化した配列 | ルリの抽選結果のみ（友人は `scene_category` に関わらず抽選対象外。目標未達で山行以外の場面を描く場合も同じ。[画像生成ガイドライン](../../assets/image_guideline.md) セクション7-1）。`["ruri"]` または `[]` | 依頼に指定があればその内容、無ければ抽選結果を正規化した配列 |
 | `companions_draw` | ルリの抽選と、友人の抽選（山行・自然シーンでは引かないため `friend` を省略）の結果 | ルリの抽選の結果のみ（`friend` は省略） | 依頼で指定されなかった側の抽選の結果（どちらも引かなければ省略） |
 | `companions_reroll_reason` | 抽選の結果と違う内容を描いた場合のみ、その理由 | 同左 | 同左 |
+| `selfie_draw` | 自撮り棒の画の抽選を引いた場合のみ、その結果 | 同左 | 同左（依頼で自撮りの画を指定された場合は省略） |
 | `shot_size` / `camera_direction` | 抽選した構図軸の正規化値（値を変えた場合は前節「構図軸の再抽選が発生した場合」に従う） | 同左 | 同左（依頼に指定があればその値） |
 | `user_specified` | 省略 | 省略 | 依頼で指定された主題・素材の `subject` と、可変要素のキー名の配列（指定が無ければ省略） |
 | `codex_review` | [画像生成ガイドライン](../../assets/image_guideline.md) セクション3の共通手順3（プロンプトのレビュー）の結果 | 同左 | 同左 |

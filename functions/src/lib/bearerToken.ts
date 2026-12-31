@@ -10,8 +10,8 @@ function sha256(value: string): Buffer {
  * `Authorization: Bearer <トークン>` を、期待するトークンと照合する。
  *
  * 比較にかかる時間からトークンを推測されないよう、長さをそろえるためにハッシュ化してから
- * `timingSafeEqual` で比べる。ヘッダーが無いのか、値が違うのかは、呼び出し側がログで
- * 見分けられるように分けて返す（応答では区別しない）。
+ * `timingSafeEqual` で比べる。ヘッダーが無いか Bearer の形式でない（`missing`）のか、値が違う
+ * （`mismatch`）のかは、呼び出し側がログで見分けられるように分けて返す（応答では区別しない）。
  */
 export function verifyBearerToken(
   authorization: string | string[] | undefined,

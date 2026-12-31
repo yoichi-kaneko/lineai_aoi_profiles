@@ -229,6 +229,10 @@ describe("receiveMuseMessage/handler", () => {
       for (const time of ["2026-12-31T03:55:00", "2026-12-31", "4時ごろ", "2026-13-01T00:00:00Z", 0, undefined]) {
         expect(parseTimeOf(time).ok).toBe(false);
       }
+      // Date.parse が翌月へ繰り上げる、暦に無い日付
+      for (const time of ["2026-02-30T00:00:00Z", "2026-04-31T10:00:00+09:00"]) {
+        expect(parseTimeOf(time).ok).toBe(false);
+      }
     });
 
     it("決めた項目だけを残し、任意の項目は付いているときだけ入れる", () => {

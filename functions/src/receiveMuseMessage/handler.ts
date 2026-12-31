@@ -111,11 +111,21 @@ function parseText(value: unknown, maxLength: number, field: string): string {
   return text;
 }
 
+/** `Date.parse` は 2月30日などを翌月へ繰り上げるため、日付の部分が暦にあるかを別に確かめる。 */
+function hasExistingDate(isoTime: string): boolean {
+  const date = isoTime.slice(0, 10);
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === date;
+}
+
 /** 時差の付いた ISO 8601 の時刻を、JST の表記（秒まで）へそろえる。 */
 function parseTime(value: unknown, field: string): string {
-  const ms = typeof value === "string" && ISO_WITH_OFFSET.test(value) ? Date.parse(value) : NaN;
+  const ms =
+    typeof value === "string" && ISO_WITH_OFFSET.test(value) && hasExistingDate(value)
+      ? Date.parse(value)
+      : NaN;
   if (Number.isNaN(ms)) {
-    throw new InvalidMessageError(`${field} must be ISO 8601 with a time zone offset`);
+    throw new InvalidMessageError(`${field} must be an existing date and time in ISO 8601 with a time zone offset`);
   }
   return `${new Date(ms + JST_OFFSET_MS).toISOString().slice(0, 19)}+09:00`;
 }

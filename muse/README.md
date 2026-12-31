@@ -49,7 +49,7 @@ pbpaste | gcloud secrets create MUSE_API_TOKEN --replication-policy=automatic --
 ### 2. 関数をデプロイする
 
 ```bash
-cd functions && ./deploy.sh receiveMuseMessage
+(cd functions && ./deploy.sh receiveMuseMessage)
 ```
 
 表示された URL を控えます。暁と小夜に読ませるには、EC2 のチェックアウトも更新してください（ルートの `deploy.sh`）。
@@ -64,7 +64,7 @@ cd functions && ./deploy.sh receiveMuseMessage
 
 - 承認カードが出たら「**このサイトで常に許可**」を選びます。「一度だけ許可」では、無人のタスクが承認待ちで止まります。
 - `OK (dry_run: not saved)` が返れば、登録したトークンが正しく届いています。`dry_run` では保存しないため、その日の枠は使いません。
-- 401 が返った場合は、関数のログを見ます。`authorization missing` ならヘッダーが届いておらず、`authorization mismatch` なら値が違います。
+- 401 が返った場合は、関数のログを見ます。`authorization missing` なら、ヘッダーが届いていないか、`Bearer <値>` の形になっていません。`authorization mismatch` なら、値が違います。
 
 ### 4. 毎日のタスクを登録させる
 
@@ -88,7 +88,7 @@ cd functions && ./deploy.sh receiveMuseMessage
 
 始めてから1週間ほどは、次を確かめます。
 
-- **毎日2通届いているか**: 伝えることが無い日も、Muse は `items` を空にして送ります。記録が無い枠は、承認待ちか、利用上限か、送信の失敗で止まっています。次のコマンドで、期間を指定して見られます。
+- **毎日2通届いているか**: 伝えることが無い日も、Muse は `items` を空にして送ります。記録が無い枠は、承認待ちか、利用上限か、送信の失敗で止まっています。リポジトリのルートで次のコマンドを実行すると、期間を指定して見られます。
 
   ```bash
   pnpm exec tsx src/firebase/get_docs.ts "2027-01-04" "2027-01-10" --collection muse_messages

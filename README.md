@@ -230,13 +230,17 @@ lineai_aoi_profiles/
 │       ├── git-workflow.md
 │       └── review-policy.md
 ├── tmp/                   # 一時ファイル置き場（画像・音声など）
+├── muse/                  # 外部の AI エージェント「Muse」との連携
+│   ├── README.md          # 運用者向けの説明（全体像・準備・動作の確認・止め方）
+│   └── instructions.md    # Muse が読む手順書（情報の選び方・送る形式）
 ├── functions/             # Google Cloud Functions コード
 │   └── src/
 │       ├── index.ts             # Cloud Functions エントリポイント
 │       ├── firebase/            # notes の type のうち受信側で扱う値（説明の正本はルートの src/firebase/noteTypes.ts）
 │       ├── lib/                 # Cloud Functions 共通処理（署名検証・送信者の確認・受信画像の保存など）
 │       ├── receiveLineMessage/  # LINE Webhook 受信・Firestore 保存・受信画像の Cloudinary 保存・登山/下山/呼びかけトリガー
-│       └── receiveCheckinMessage/ # チェックイン用アカウント（地写）の Webhook 受信・checkin_logs への保存
+│       ├── receiveCheckinMessage/ # チェックイン用アカウント（地写）の Webhook 受信・checkin_logs への保存
+│       └── receiveMuseMessage/  # Muse が集めた情報の受信・muse_messages への保存
 ├── .github/
 │   └── workflows/
 │       └── test.yml      # プッシュ時に pnpm test:all を実行する GitHub Actions（Node.js は .nvmrc に従う）
@@ -273,6 +277,7 @@ lineai_aoi_profiles/
     │   ├── message_proofreading.md   # LINE の本文を送る前の確認
     │   ├── mountain_forecast_point.md # 登山予定の予報地点の決め方と、forecast_point によるモード間の引き継ぎ
     │   ├── mountain_notice_guide.md  # 山行連絡モード（門灯・継灯・帰灯）と望の山行判定の共通手順
+    │   ├── muse_message_guide.md     # Muse からの知らせ（muse_messages）の読み方
     │   ├── night_image_theme.md      # 小夜モードの画像テーマ抽選
     │   └── yamap_activity_guide.md   # YAMAP 活動記録レポートの重点チェックガイド
     └── skills/            # Claude 専用 Skill と共有正本からの生成物
@@ -379,6 +384,16 @@ lineai_aoi_profiles/
 | スキル | `get_checkins` → [SKILL.md](.claude/skills/get_checkins/SKILL.md)。写真は `download_line_image` に `--channel checkin` を付けて取得する |
 | 紐づけ | 位置情報1件を1件のチェックインとし、位置情報への引用返信のテキストは引用元へ、それ以外は直前の位置情報から10分以内に届いたテキスト・写真をその位置情報へ紐づける。受信時ではなく読み出し時に行う（`src/checkin/get_checkins.ts`）。10分の目安は、実データを見て見直す（[issue #247](https://github.com/yoichi-kaneko/lineai_aoi_profiles/issues/247)） |
 
+### Muse（外部のパーソナル AI エージェント）
+
+| 項目 | 内容 |
+|------|------|
+| サービス名 | Muse（Meta） |
+| 役割 | 運行情報・予約・期限など、ユーザーに役立ちそうな情報を集め、1日2回まで碧衣へ届ける。暁（朝の枠）と小夜（夕の枠）が、指示ではなく参考情報として読む |
+| 受信 | `functions/src/receiveMuseMessage/` が Bearer トークンを照合し、Firestore の `muse_messages` へ保存する。碧衣は起動しない（[functions/README.md](functions/README.md)） |
+| 読み方 | [muse_message_guide.md](.claude/docs/muse_message_guide.md)（取得は `get_firestore_docs` に `--collection muse_messages` を付ける） |
+| 準備・運用 | [muse/README.md](muse/README.md)。Muse が読む手順書は [muse/instructions.md](muse/instructions.md) |
+
 ### 位置情報の点描画（ローカル処理・先行実装）
 
 | 項目 | 内容 |
@@ -425,7 +440,7 @@ lineai_aoi_profiles/
 | `date` の表現 | 各コレクションの `date` は、記録の対象となる JST の暦日を表す（登録した時刻は `createdAt`）。Webhook と CLI（`put_firestore_doc` / `src/firebase/put_log.ts`）は、JST の年月日を UTC 00:00 で表した値を書き込む。読み取り（`get_firestore_docs` / `src/firebase/has_log.ts`）は JST の1日分の範囲で照合するため、CLI が実行環境のローカル午前0時で書いた過去の値（東京の環境なら JST 00:00）も同じ暦日として拾う。変換は `src/firebase/calendarDate.ts` に集約し、実行環境のタイムゾーンに依存しない |
 | 取得仕様 | `get_firestore_docs` は `dateFrom` / `dateTo` による日付範囲指定で取得する。`--collection` オプションで `notes` 以外の専用コレクションも読み書きできる（デフォルトは `notes`で後方互換。`notes` 以外は `NOTE_TYPE` 検証をバイパス） |
 | 絞り込み | `get_firestore_docs` の `--type "line_text,line_image"`（繰り返し指定も可）で `type` を絞り込める。数日以上の範囲を取得すると長文の引き継ぎ記録でレスポンスが大きくなるため、使う `type` が決まっている処理では絞って取得する。 |
-| Cloud Functions | `functions/src/receiveLineMessage/`（LINE Webhook 受信 → Firestore 保存 → 画像は Cloudinary へ非公開で保存 → 必要に応じて EC2 コマンド実行）、`functions/src/receiveCheckinMessage/`（チェックイン用アカウントの Webhook 受信 → `checkin_logs` へ保存 → 画像は Cloudinary へ非公開で保存） |
+| Cloud Functions | `functions/src/receiveLineMessage/`（LINE Webhook 受信 → Firestore 保存 → 画像は Cloudinary へ非公開で保存 → 必要に応じて EC2 コマンド実行）、`functions/src/receiveCheckinMessage/`（チェックイン用アカウントの Webhook 受信 → `checkin_logs` へ保存 → 画像は Cloudinary へ非公開で保存）、`functions/src/receiveMuseMessage/`（Muse が集めた情報の受信 → `muse_messages` へ保存） |
 | LINE受信トリガー | ユーザーからの `登山開始` は `up_mountain`、`山小屋` は `stay_mountain`、`下山` / `無事下山` は `off_mountain` として扱い、Firestore 保存後に EC2 コマンドを実行する。`評価` / `傾向` で始まる返信は画像フィードバックとして `image_feedback` コレクションへ振り分け、`line_text` には保存せず EC2 トリガーも発火させない（[image_feedback_schema.md](.claude/docs/image_feedback_schema.md)）。 |
 | `line_undelivered` | LINE Push 失敗時に碧衣発の送信予定本文（および必要ならメディア URL）を退避する type。詳細は [line_send_fallback.md](.claude/docs/line_send_fallback.md) |
 | `forecast_point` | 予定から推定した登山予定の予報地点を、モード間で揃えるための type（`date` は入山予定日）。地点を迷って決めたモードが記録し、後続のモードが座標を再利用する。報告の素材にはしない。手順は [mountain_forecast_point.md](.claude/docs/mountain_forecast_point.md) |
@@ -433,6 +448,7 @@ lineai_aoi_profiles/
 | `image_logs` コレクション | 小夜・帰灯・響モードが、画像を届けて申し送りを残した後に1枚=1ドキュメント記録する専用コレクション（`type: image_log`）。構図・情景の偏り検知の客観的土台で、日々の各モードのコンテキストには流入させず、`review_image_feedback`（柱C）と、その週の「今日の一枚」を選ぶ結星モードだけが参照する。**綴葉モードの SNS レポート画像と、結星モードの投影画像は対象外**（構図を固定するため記録すべき抽選軸が無く、改善の宛先も `assets/image_guideline.md` ではない）。形状は [image_log_schema.md](.claude/docs/image_log_schema.md) を正とする |
 | `image_feedback` コレクション | ユーザーが LINE 返信（`評価` / `傾向`）で寄せた画像フィードバックを `receiveLineMessage` Webhook が振り分けて保存する専用コレクション（`type: image_feedback`）。形状・パース仕様は [image_feedback_schema.md](.claude/docs/image_feedback_schema.md) を正とする |
 | `checkin_logs` コレクション | チェックイン用の LINE 公式アカウント（地写）へ送った位置情報・テキスト・画像を、`receiveCheckinMessage` Webhook が1メッセージ=1ドキュメントで保存する専用コレクション（`type: location` / `text` / `image`）。`notes` には混ぜず、`get_checkins` スキルが位置情報ごとにまとめて読み出す。形状は [functions/README.md](functions/README.md) の「`checkin_logs` の形」を正とする |
+| `muse_messages` コレクション | 外部の AI エージェント「Muse」が集めた参考情報を、`receiveMuseMessage` が1通=1ドキュメントで保存する専用コレクション（`type: morning` / `evening`）。日付と枠から決まる ID で、1日2回までに抑える。`notes` には混ぜず、暁と小夜だけが読む。形状は [functions/README.md](functions/README.md) の「`muse_messages` の形」を正とする |
 | `image_feedback_reviews` コレクション | `review_image_feedback`（柱C）が1〜3週間サイクルのレビュー完了時に記録する区切りマーカー（`type: review_marker`）。`period_from` / `period_to` 等を保持し、次サイクルの起点（dateFrom = `period_to` の翌日）に使う。取得の上限はレビュー実施日の前日で、当日分は次サイクルで扱う。`period_to` は**レビュー実施日ではなく、評価が届いている連続区間の末尾**（実際に集計した末日は `analyzed_to` に別途記録する）。フィードバックは評価対象画像の日付で保存されるため、実施日で締めると未評価のまま閉じた区間へ後から評価を書いても拾えなくなる。**マーカーを記録するのは取得期間に `image_logs` があり、かつ `period_to` が前回から進んだ場合だけ**（ログ0件や締め切り据え置きでは記録しない）。次サイクルは、日付がマーカーの `analyzed_to` 以前で、かつ `reviewed_at`（取得を始めた時刻）より前に作られた評価・ログだけを既処理として見分けるため、マーカーを記録しない回はガイドライン修正と Todoist への登録を見送り、次サイクルへ持ち越す |
 
 #### 画像生成フィードバック・サイクル（image_logs / image_feedback）

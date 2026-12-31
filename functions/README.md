@@ -26,12 +26,14 @@ pnpm test:all
   - `src/receiveLineMessage/routing.ts`
   - `src/receiveLineMessage/handler.ts`
   - `src/receiveCheckinMessage/handler.ts`
+  - `src/receiveMuseMessage/handler.ts`
+  - `src/lib/bearerToken.ts`
   - `src/lib/execEc2Command.ts`
   - `src/lib/jstDate.ts`
   - `src/lib/lineImageStore.ts`
   - `src/lib/lineWebhook.ts`
 - 間接カバー:
-  - `src/receiveLineMessage/index.ts` / `src/receiveCheckinMessage/index.ts` は handler 登録のみのため、各 `handler.ts` のテストで間接カバーする
+  - `src/receiveLineMessage/index.ts` / `src/receiveCheckinMessage/index.ts` / `src/receiveMuseMessage/index.ts` は handler 登録のみのため、各 `handler.ts` のテストで間接カバーする
   - `src/index.ts` は各関数の `index.ts` の import のみのため、個別テストは持たない
 
 方針:
@@ -39,16 +41,18 @@ pnpm test:all
 - 実 Firestore / LINE / AWS / Cloudinary には接続せず、モックで分岐と保存内容を検証する
 - group/room の無視、署名検証、ユーザー制限、フィードバック隔離、EC2 トリガー抑止/発火、受け取った画像の保存に失敗しても記録と応答が続くことを自動テストで担保する
 - `receiveCheckinMessage` では、地写のチャネルシークレットでの署名検証、3種のメッセージの保存内容、それ以外のイベントを例外にせず読み飛ばすこと、ログに本文・座標・住所を出さないことを担保する
-- 署名検証や Functions Framework 登録の薄い部分は、依存注入可能な `createReceiveLineMessageHandler()` / `createReceiveCheckinMessageHandler()` を中心に検証する
+- `receiveMuseMessage` では、トークンの照合、入力の検証、同じ枠の2通目を断ること、ログに本文を出さないことと、Muse 向けの手順書（[../muse/instructions.md](../muse/instructions.md)）の例が受け付けられることを担保する
+- 署名検証や Functions Framework 登録の薄い部分は、依存注入可能な `createReceiveLineMessageHandler()` / `createReceiveCheckinMessageHandler()` / `createReceiveMuseMessageHandler()` を中心に検証する
 
 ## 関数一覧
 
-関数は LINE 公式アカウント（チャネル）ごとに分け、各関数がそれぞれのチャネルシークレットで署名を検証します。署名の検証と送信者の確認は `src/lib/lineWebhook.ts` に共通化しています。
+LINE の Webhook を受ける関数は、LINE 公式アカウント（チャネル）ごとに分け、各関数がそれぞれのチャネルシークレットで署名を検証します。署名の検証と送信者の確認は `src/lib/lineWebhook.ts` に共通化しています。`receiveMuseMessage` は LINE を使わず、Bearer トークンで認証します。
 
-| 関数 | 受けるアカウント | 保存先 |
+| 関数 | 受ける相手 | 保存先 |
 |---|---|---|
 | `receiveLineMessage` | 碧衣 | `notes`（フィードバックは `image_feedback`） |
 | `receiveCheckinMessage` | チェックイン用（地写） | `checkin_logs` |
+| `receiveMuseMessage` | 外部の AI エージェント「Muse」 | `muse_messages` |
 
 ### `receiveLineMessage`
 
@@ -167,6 +171,45 @@ LINE 側のコンテンツは一定期間で削除され、`line_image` に残�
 - グループ・複数人トークへの参加を許可しない
 - Webhook の再送は、既定の「無効」のままにする（有効にすると、同じメッセージが二重に保存されることがあるため）
 
+### `receiveMuseMessage`
+
+外部のパーソナル AI エージェント「Muse」が集めた情報を受け、Firestore の `muse_messages` へ保存する HTTP 関数。連携の全体像と準備の手順は [../muse/README.md](../muse/README.md) を参照。
+
+- `Authorization: Bearer <トークン>` を `MUSE_API_TOKEN` と照合し、一致しなければ本文を見ずに 401 を返す
+- 碧衣への言葉としては扱わない。`notes` には保存せず、EC2 も起動しない。碧衣は次の定期報告のときに参考として読む（[../.claude/docs/muse_message_guide.md](../.claude/docs/muse_message_guide.md)）
+- 1日2回の上限は、日付（受信した時刻の JST の暦日）と枠から決まるドキュメント ID（例: `2027-01-15_morning`）と `create()` で守る。同じ枠の2通目は 409 を返し、1通目を上書きしない。そのため、タイムアウトの後に同じ内容を送り直しても、二重には保存されない
+- 枠は受信時刻で判定せず、本文の `slot` に従う。Muse のタスクは、予定より数分早く始まることがあるため
+- ログには枠・件数と、拒んだ理由だけを出し、本文とトークンは出さない。認証の失敗は、ヘッダーが無い（`missing`）か値が違う（`mismatch`）かを区別して残す
+
+#### 受け付ける本文
+
+項目の意味と例は [../muse/instructions.md](../muse/instructions.md) の「送る形式」にある。受け側では次のとおり検証し、1つでも外れれば全体を 400 で断る。
+
+| 項目 | 検証 |
+|---|---|
+| `slot` | `morning` / `evening` |
+| `items` | 最大3件の配列。空でもよい（伝えることが無い日も、タスクが動いたことを残すため） |
+| `items[].category` | `transport` / `reservation` / `deadline` / `other` |
+| `items[].source` | `calendar` / `gmail` / `web` / `other` |
+| `items[].source_name` | 任意。60字以内 |
+| `items[].text` | 300字以内。手順書では200字以内と伝え、わずかな超過で1回分を失わないよう余裕を持たせる |
+| `items[].checked_at` / `source_updated_at` | 時差の付いた ISO 8601（後者は任意）。JST の表記にそろえて保存する |
+| `dry_run` | 任意の真偽値。`true` なら検証だけを行い、保存しない。接続の確認に使い、その日の枠を使わない |
+
+- 決めた項目以外は、エラーにせず捨てる
+- 文字列の改行と制御文字は空白に置き換える。見出しや箇条書きを装った文面が、碧衣の読む記録の中で浮き上がらないようにするため
+
+#### `muse_messages` の形
+
+1通を1ドキュメントとして保存します。ほかのコレクションと同じ形のため、`get_firestore_docs --collection muse_messages` でそのまま読めます。`notes` に混ぜないのは、暁・望・小夜が `notes` を種別で絞らずに読むため、意図しないモードにも流れるのを避けるためです。
+
+| フィールド | 型 | 内容 |
+|---|---|---|
+| `date` | Timestamp | 受信した日（JST の日付。`notes` と同じく UTC 0時で表す） |
+| `type` | string | 枠（`morning` / `evening`。このコレクションの中だけの区別） |
+| `description` | string | 情報を入れた JSON 文字列。`{"items":[{"category":"…","source":"…","source_name":"…","text":"…","checked_at":"…","source_updated_at":"…"}]}` |
+| `createdAt` | Timestamp | 受信した日時 |
+
 ## デプロイ
 
 `deploy.sh` を使ってデプロイします。
@@ -175,6 +218,7 @@ LINE 側のコンテンツは一定期間で削除され、`line_image` に残�
 cd functions
 ./deploy.sh receiveLineMessage
 ./deploy.sh receiveCheckinMessage
+./deploy.sh receiveMuseMessage
 ```
 
 スクリプトは `src/<function_name>/` 配下の `.env.yaml`（環境変数）と `.secrets`（Secret Manager 参照）を自動検出して `gcloud functions deploy` コマンドに渡します。
@@ -230,6 +274,10 @@ npm --prefix functions run lock:regenerate
 
 AWS 関係の変数は不要です（EC2 を起動しないため）。
 
+#### `receiveMuseMessage`
+
+環境変数は使いません（`.env.yaml` は不要です）。
+
 ### シークレット（`.secrets` / Secret Manager）
 
 #### `receiveLineMessage`
@@ -252,9 +300,15 @@ AWS 関係の変数は不要です（EC2 を起動しないため）。
 | `CLOUDINARY_API_KEY` | `receiveLineMessage` と共用 |
 | `CLOUDINARY_API_SECRET` | `receiveLineMessage` と共用 |
 
+#### `receiveMuseMessage`
+
+| 変数名 | 用途 |
+|---|---|
+| `MUSE_API_TOKEN` | Muse からのリクエストを照合するトークン。推測できない長い値を使う（作り方は [../muse/README.md](../muse/README.md) の「準備」） |
+
 #### Secret Manager への登録
 
-`.secrets` で参照するシークレットは、**デプロイより前に** Secret Manager へ登録しておく必要があります。未登録のシークレットを参照すると、デプロイが失敗します。`receiveCheckinMessage` を初めてデプロイする前には、`CHECKIN_LINE_CHANNEL_SECRET` と `CHECKIN_LINE_ACCESS_TOKEN` を新たに登録してください（Cloudinary の2つは登録済みのものを共用します）。
+`.secrets` で参照するシークレットは、**デプロイより前に** Secret Manager へ登録しておく必要があります。未登録のシークレットを参照すると、デプロイが失敗します。`receiveCheckinMessage` を初めてデプロイする前には、`CHECKIN_LINE_CHANNEL_SECRET` と `CHECKIN_LINE_ACCESS_TOKEN` を新たに登録してください（Cloudinary の2つは登録済みのものを共用します）。`receiveMuseMessage` の前には、`MUSE_API_TOKEN` を登録してください。
 
 - シークレットの名前は、`.secrets` の右辺（`ENV_VAR_NAME=SECRET_NAME:VERSION` の `SECRET_NAME`）に合わせる
 - 関数の実行サービスアカウント（既定では Compute Engine のデフォルトサービスアカウント）に、各シークレットの `roles/secretmanager.secretAccessor` を付与する。プロジェクト単位で付与済みなら不要

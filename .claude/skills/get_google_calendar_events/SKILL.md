@@ -12,6 +12,7 @@ description: 指定した日付範囲のGoogleカレンダー予定を取得す�
 以下の情報を取得して JSON 形式で標準出力に返します。
 
 - **予定一覧**: タイトル（summary）・説明（description）・場所（location）・開始日時（start）・終了日時（end）
+- **予定の登録日時**: `created`（UTC。予定に書かれた情報がいつ時点のものかを測る目安）
 - **終日予定の実際の最終日**: `allDayLastDate`（終日予定のときのみ付加。詳細は下記）
 - ステータスが `cancelled` の予定はスキル側で除外されます
 

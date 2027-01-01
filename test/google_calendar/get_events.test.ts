@@ -129,4 +129,15 @@ describe("formatEvent", () => {
       end: { dateTime: "2026-08-15T11:00:00+09:00" },
     });
   });
+
+  it("予定の登録日時（created）を含める", () => {
+    expect(
+      formatEvent({
+        summary: "架空駅→架空登山口",
+        start: { dateTime: "2026-08-15T07:00:00+09:00" },
+        end: { dateTime: "2026-08-15T08:00:00+09:00" },
+        created: "2026-05-20T12:34:56.000Z",
+      }),
+    ).toMatchObject({ created: "2026-05-20T12:34:56.000Z" });
+  });
 });

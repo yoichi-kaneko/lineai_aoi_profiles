@@ -95,6 +95,7 @@ export function formatEvent(event: calendar_v3.Schema$Event): object {
     location: event.location,
     start: event.start,
     end: event.end,
+    created: event.created,
     ...(allDayLastDate ? { allDayLastDate } : {}),
   };
 }

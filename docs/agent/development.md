@@ -65,6 +65,8 @@
 | 結星の投影画像 | `assets/weekly_image_guideline.md` |
 | 結星の投影画像から作る動画 | `assets/weekly_video_guideline.md`、`src/image/build_video_frames.ts`、`src/gemini/generate_video.ts`、`src/cloudinary/upload_video.ts` |
 | 生成時に添付する参考画像と設定資料 | `assets/images/` |
+| 3Dの下描きを使う条件 | `assets/image_guideline.md` セクション8③ |
+| 3Dの下描きの作り方・プロンプトの書き方・写り込みの確認 | `.claude/docs/blockout_guide.md`、`.claude/skills/render_blockout/SKILL.md` |
 | 下描き用の部屋と人形のデータ | `assets/blockout/`（書き方は同ディレクトリの `README.md`） |
 | 下描きの部品・描画・PNG 出力 | `src/blockout/`、`test/blockout/` |
 | 下描き用データの確認画面 | `viewer/`、`test/viewer/` |
@@ -174,5 +176,5 @@ pnpm typecheck
 ## データ分離に関する実装方針
 
 - Todoist のコメントは、碧衣宛と `【対応方針】` / `[対応方針]` で始まる開発方針を分離する。通常取得では開発方針を除外し、`dev_apply_todoist_request` だけが読む。
-- 画像の `image_logs`、`image_feedback`、`image_feedback_reviews` は `notes` と別コレクションに置き、日次モードの通常コンテキストへ混ぜない。同じ日に複数枚を扱うため、評価の対象は `image_id` / `target_image_id` で個別に指定できる。
+- 画像の `image_logs`、`image_feedback`、`image_feedback_reviews`、`blockout_drafts` は `notes` と別コレクションに置き、日次モードの通常コンテキストへ混ぜない。同じ日に複数枚を扱うため、評価の対象は `image_id` / `target_image_id` で個別に指定できる。
 - スキーマとモード固有の扱いは `.claude/docs/*_schema.md` を参照する。

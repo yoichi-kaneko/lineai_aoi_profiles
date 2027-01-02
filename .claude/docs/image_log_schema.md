@@ -68,6 +68,10 @@
 | `codex_image_review` | 生成した画像の外部評価（[codexレビュー](codex_review.md) セクション9）を行ったか | `evaluated`（評価を受け取った） / `skipped`（評価が行われなかった） |
 | `codex_image_aspects` | （**任意**・`codex_image_review` が `evaluated` のときのみ）画像の見え方の評価。観点のキーごとに `level` と `note`（`fair` / `poor` のときのみ・一般化した1文）を持つ。評価者が返さなかった観点は省略する | キーは `space_layers` / `space_scale` / `space_cues` / `layout_camera`、`level` は `good` / `fair` / `poor` |
 | `regenerated_reason` | （**任意**・生成画像の確認で再生成した場合のみ）再生成した理由を1文で書く。**破綻が起きた所作**と、**どの手・指にどんな破綻があったか**の両方を含める（例：「指先にルリを止まらせた左手で、指が関節と逆向きに曲がっていた」）。`cloudinary_url` などほかのキーは採用した画像の値を入れる。再生成しなかった場合は省略（空文字列は入れない） | 文字列 |
+| `blockout` | （**任意**・小夜モードで3Dの下描きを作った場合のみ）下描きを使って生成したか（下記「3Dの下描き」参照） | `used`（使った） / `failed`（作ろうとして諦めた） |
+| `blockout_room` | （**任意**・`blockout` を記録する場合のみ）下描きで組んだ場所の種類。店名や地名は入れない | 文字列（例：`居酒屋のカウンター席`） |
+| `blockout_failed_reason` | （**任意**・`blockout` が `failed` の場合のみ）諦めた理由（1文） | 文字列 |
+| `blockout_leak` | （**任意**・`blockout` が `used` で、下描きの色や形の写り込みを見つけた場合のみ）何がどう写り込んだか（1文） | 文字列（例：`桃色の棒で表したネオンサインが、桃色の棒のまま描かれた`） |
 | `user_specified` | （**任意**）ユーザーが依頼で明示的に指定した主題・素材または可変要素（響モードのみ。指定が無ければ省略） | `subject` / `shot_size` / `camera_direction` / `outfit` / `scene_category` / `time_of_day` / `companions` の配列（例：`["subject","scene_category","time_of_day"]`） |
 | `prompt_digest` | プロンプトの要約（全文は重いので要点1〜2文のみ） | 文字列 |
 
@@ -183,6 +187,29 @@
 - 響モードで自撮りの画を明示的に指定された場合は、抽選を引かないため `selfie_draw` を省略します。この指定で構図2軸の選択肢が絞られるため、`user_specified` には `shot_size` と `camera_direction` を含めてください。
 - 集計での扱いは [review_image_feedback](../skills/review_image_feedback/SKILL.md) のステップ3を正とします。
 
+### 3Dの下描き（`blockout` ほか）
+小夜モードで [3Dの下描き](blockout_guide.md) を作った日の記録です。下描きを使った画像と使わなかった画像を見比べ、下描きが効いているかを確かめるために残します。
+
+- 下描きの対象にならなかった日は、`blockout` で始まる4つのキーを**すべて省略**します（空文字列は入れません）。
+- 下描きを作ろうとして諦めた日は、`blockout` を `failed` とし、`blockout_failed_reason` を添えます（例：「描き直しても、碧衣の手元が客の人形に隠れたままだった」）。
+- 写り込みの見分け方は、[3Dの下描き](blockout_guide.md) セクション5を正とします。見つからなかった日は `blockout_leak` を省略します。
+- 集計での扱いは [review_image_feedback](../skills/review_image_feedback/SKILL.md) のステップ3を正とします。
+
+#### 部屋と場面の JSON の保存（`blockout_drafts`）
+
+`blockout` を記録する日は、下描きに使った場面の JSON を、専用コレクション `blockout_drafts` へ1ドキュメント保存します。下描きを使っても画像が崩れたときに、同じ下描きを描き直して原因を調べるためのものです。次の画像を作るときに読み返したり、使い回したりはしません。
+
+- `date` は `image_logs` と同じ対象日、`type` はその画像の `image_id`、`description` は場面の JSON（部屋のデータを含む）です。
+- `failed` の日は、最後に描こうとした場面を保存します。
+- `image_logs` への記録を終えた後に、次のコマンドで保存します。
+
+```bash
+cd {プロジェクトルートの絶対パス}
+pnpm exec tsx src/firebase/put_doc.ts "{date}" "{image_id}" --collection blockout_drafts --description-file tmp/blockout_scene.json
+```
+
+保存に失敗した場合は、[aoi_constraints.md](../rules/aoi_constraints.md) のツール呼び出しのエラー処理に従い、それでも保存できなければ省いて構いません。
+
 ## モード別の値
 
 記録するのは**画像を生成したモードだけ**です（生成をスキップした場合はログも記録しません）。モードごとに固定・既定となる値は次のとおりです。
@@ -205,6 +232,7 @@
 | `codex_findings` | 共通手順3のレビューで受けた指摘（`codex_review` が `applied` / `not_applied` のときのみ） | 同左 | 同左 |
 | `codex_image_review` / `codex_image_aspects` | 同セクション3の共通手順6（生成画像の評価）の結果 | 同左 | 同左 |
 | `regenerated_reason` | [画像生成ガイドライン](../../assets/image_guideline.md) セクション3の共通手順5（生成画像の確認）で再生成した場合のみ、その理由 | 同左 | 同左 |
+| `blockout` / `blockout_room` / `blockout_failed_reason` / `blockout_leak` | 3Dの下描きを作った場合のみ | 省略 | 省略 |
 | `time_of_day` / `prompt_digest` | 各モードの分析とプロンプトから判断 | 同左 | 依頼が求める情景から判断 |
 
 - `companions` は、抽選結果を選び直した場合は**実際にプロンプトへ入れた内容**を使い、`none` は保存しません。

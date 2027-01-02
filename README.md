@@ -270,6 +270,7 @@ lineai_aoi_profiles/
     │   └── aoi_constraints.md  # 注意事項（口調など）
     ├── docs/              # 碧衣向け補助ドキュメント（スキーマ・退避運用・モード横断の判断手順）
     │   ├── blockout_guide.md         # 3Dの下描きの作り方・プロンプトの書き方・写り込みの確認
+    │   ├── bus_schedule_check.md     # 登山予定で使うバスの便の照合（運休・減便・時刻変更の確認）
     │   ├── codex_review.md           # codex レビューの依頼文の組み立てと指摘の反映、生成した画像の評価の作法
     │   ├── image_log_schema.md       # image_logs（画像生成ログ）のスキーマ・モード別の値
     │   ├── image_feedback_schema.md  # image_feedback（画像フィードバック）のスキーマ・パース仕様
@@ -440,6 +441,16 @@ lineai_aoi_profiles/
 | 役割 | ユーザーの登山計画・活動記録を読み込み、メッセージ構築のための情報収集を担う |
 | サービスURL | https://yamap.com/ |
 | スキル | `fetch_yamap_plan`（山行計画ページの埋め込み計画データを取得）／`fetch_yamap_activity`（活動記録ページの埋め込み記録データを取得。本文・活動データ・チェックポイントを整形して返す。[ガイド](.claude/docs/yamap_activity_guide.md)） |
+
+### バス時刻検索・バス停検索
+
+| 項目 | 内容 |
+|------|------|
+| サービス名 | バス時刻検索／バス停検索 |
+| 役割 | 登山予定で使う路線バスの便が、当日の時刻表にあるかを確かめる。暁が5日後、小夜が翌日の便を照合する |
+| サービスURL | https://bustime.jp/ ／ https://buste.in/ |
+| 手順 | [bus_schedule_check.md](.claude/docs/bus_schedule_check.md)（専用のスキルは無く、`curl` でページを取得する） |
+| 備考 | 元のデータは、バス会社などが公開する標準的なバス情報フォーマット（GTFS-JP）。公開していない会社は収録されないため、公式サイトの告知で補う |
 
 ### Firebase / Firestore
 

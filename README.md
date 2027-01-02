@@ -131,7 +131,7 @@ pnpm viewer
 
 表示された URL を開き、「部屋」と「キャラクター」をタブで切り替えます。部屋は、ドラッグ・ホイール・十字キーでカメラを動かせます。起動したまま JSON を書き換えると、画面に反映されます。データの書き方は [assets/blockout/README.md](assets/blockout/README.md) を参照してください。
 
-現時点では確認用の仕組みで、碧衣の画像生成には使っていません。
+碧衣は、小夜モードの一部の画像でこのデータを使います（[3Dの下描き](#3dの下描きローカル処理)）。人形のデータや描画の処理を変えると、その画像にも影響します。
 
 ### 開発エージェント設定
 
@@ -195,7 +195,7 @@ lineai_aoi_profiles/
 │   ├── weekly_image_guideline.md # 結星の投影画像
 │   ├── weekly_video_guideline.md # 結星の投影画像から作る動画
 │   ├── images/            # 生成時に添付する参考画像・設定資料
-│   ├── blockout/          # 下描き用の3Dデータ（部屋・人形）。現行の碧衣の手順からは参照しない
+│   ├── blockout/          # 下描き用の3Dデータ（人形と、部屋の見本）
 │   ├── misc/              # ロゴなど、碧衣の手順からは参照しない素材
 │   └── archives/          # 旧版のガイドラインと素材（履歴の保管用。現行の手順からは参照しない）
 ├── src/                   # 各スキルの処理実装
@@ -269,6 +269,7 @@ lineai_aoi_profiles/
     │   ├── aoi_messaging.md    # 個人宛・家族グループ宛のメッセージ作法
     │   └── aoi_constraints.md  # 注意事項（口調など）
     ├── docs/              # 碧衣向け補助ドキュメント（スキーマ・退避運用・モード横断の判断手順）
+    │   ├── blockout_guide.md         # 3Dの下描きの作り方・プロンプトの書き方・写り込みの確認
     │   ├── bus_schedule_check.md     # 登山予定で使うバスの便の照合（運休・減便・時刻変更の確認）
     │   ├── codex_review.md           # codex レビューの依頼文の組み立てと指摘の反映、生成した画像の評価の作法
     │   ├── image_log_schema.md       # image_logs（画像生成ログ）のスキーマ・モード別の値
@@ -420,6 +421,18 @@ lineai_aoi_profiles/
 | 入力座標 | `plot_locations` と同じ理由で、Swarm のチェックイン座標は渡さない。動作確認は `test/fixtures/geo/select_locations/` の架空の座標で行う。設計の検討事項は [issue #218](https://github.com/yoichi-kaneko/lineai_aoi_profiles/issues/218) に残している |
 | 既知の課題 | 全地点を同じ縮尺の1枚に収める限り、東京と遠征先の両方を細部まで描くことはできない（③ は細部をまとめ、② は範囲外の地域を描かない） |
 
+### 3Dの下描き（ローカル処理）
+
+| 項目 | 内容 |
+|------|------|
+| 役割 | 部屋・カメラ・人形を書いた場面の JSON から、簡単な立体で組んだ下描きの PNG（1536×1024px）を描く。画像生成の参考画像に足し、家具と人物の配置や遠近が崩れるのを防ぐ |
+| 外部サービス | なし。描画はすべてローカルで行う |
+| スキル | `render_blockout` → [SKILL.md](.claude/skills/render_blockout/SKILL.md) |
+| 実装 | `src/blockout/`（描画）、`assets/blockout/`（人形のデータと、部屋の見本。書き方は [README](assets/blockout/README.md)） |
+| 使う場面 | 小夜モードで、カウンターや席の並ぶ長い卓が、画面の手前から奥へ伸びる屋内を描く日だけ。条件は [image_guideline.md](assets/image_guideline.md) セクション8③、手順は [blockout_guide.md](.claude/docs/blockout_guide.md) を正とする |
+| 写り込みの確認 | 下描きから採るのはカメラ・配置・遠近と人物の向きだけとし、生成後に、下描きの色や形まで画像に出ていないかを碧衣が見比べる。見つけたら画像はそのまま届け、Todoist へ報告する |
+| 記録 | 使ったか・諦めたか・写り込みを `image_logs` に、部屋と場面の JSON を `blockout_drafts` に残す |
+
 ### YAMAP
 
 | 項目 | 内容 |
@@ -457,6 +470,7 @@ lineai_aoi_profiles/
 | `forecast_point` | 予定から推定した登山予定の予報地点を、モード間で揃えるための type（`date` は入山予定日）。地点を迷って決めたモードが記録し、後続のモードが座標を再利用する。報告の素材にはしない。手順は [mountain_forecast_point.md](.claude/docs/mountain_forecast_point.md) |
 | `run_logs` コレクション | `morning` / `noon` / `night` の各モード実行後に保存されるログ。`date`（Timestamp）・`mode`（string）・`createdAt`（Timestamp）の3フィールドを持つ。`send_daily_line.sh` 実行時に `src/firebase/has_log.ts` で参照し、当日分が存在する場合はスキップする（二重実行防止）。実行後は headless では `send_daily_line.sh` が `src/firebase/put_log.ts` を、対話モードでは `run_aoi_daily` スキルが同スクリプトを呼んで書き込む。綴葉（`scribe`）モードも `run_aoi_scribe` スキル完了時に記録するが、手動起動のため `send_daily_line.sh` の二重実行チェックの対象ではない。結星（`weekly`）モードは `send_daily_line.sh` と `run_aoi_weekly` スキルの両方で、実行前の確認と完了後の記録を行う。許可される `mode` 値は `src/firebase/runLogModes.ts` の `RUN_LOG_MODE` を正とする |
 | `image_logs` コレクション | 小夜・帰灯・響モードが、画像を届けて申し送りを残した後に1枚=1ドキュメント記録する専用コレクション（`type: image_log`）。構図・情景の偏り検知の客観的土台で、日々の各モードのコンテキストには流入させず、`review_image_feedback`（柱C）と、その週の「今日の一枚」を選ぶ結星モードだけが参照する。**綴葉モードの SNS レポート画像と、結星モードの投影画像は対象外**（構図を固定するため記録すべき抽選軸が無く、改善の宛先も `assets/image_guideline.md` ではない）。形状は [image_log_schema.md](.claude/docs/image_log_schema.md) を正とする |
+| `blockout_drafts` コレクション | 小夜モードが、3Dの下描きに使った部屋と場面の JSON を、画像1枚につき1ドキュメント保存する専用コレクション（`type` はその画像の `image_id`）。下描きを使っても画像が崩れたときに、同じ下描きを描き直して原因を調べるためのもので、碧衣の各モードは読まない。形状は [image_log_schema.md](.claude/docs/image_log_schema.md) を正とする |
 | `image_feedback` コレクション | ユーザーが LINE 返信（`評価` / `傾向`）で寄せた画像フィードバックを `receiveLineMessage` Webhook が振り分けて保存する専用コレクション（`type: image_feedback`）。形状・パース仕様は [image_feedback_schema.md](.claude/docs/image_feedback_schema.md) を正とする |
 | `checkin_logs` コレクション | チェックイン用の LINE 公式アカウント（地写）へ送った位置情報・テキスト・画像を、`receiveCheckinMessage` Webhook が1メッセージ=1ドキュメントで保存する専用コレクション（`type: location` / `text` / `image`）。`notes` には混ぜず、`get_checkins` スキルが位置情報ごとにまとめて読み出す。形状は [functions/README.md](functions/README.md) の「`checkin_logs` の形」を正とする |
 | `muse_messages` コレクション | 外部の AI エージェント「Muse」が集めた参考情報を、`receiveMuseMessage` が1通=1ドキュメントで保存する専用コレクション（`type: morning` / `evening`）。日付と枠から決まる ID で、1日2回までに抑える。`notes` には混ぜず、暁と小夜だけが読む。形状は [functions/README.md](functions/README.md) の「`muse_messages` の形」を正とする |

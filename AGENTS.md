@@ -17,7 +17,8 @@ LINE AI アシスタント「碧衣（あおい）」のプロファイル、実
 - `deploy.sh`: EC2 のチェックアウト更新と pnpm 依存関係のインストール
 - `send_daily_line.sh` / `refresh_tmp.sh`: 碧衣のモードを起動する runner と、作業領域 `tmp/` の掃除
 - `prepare_interactive_run.sh`: 対話起動（`run_aoi_daily` / `run_aoi_scribe` / `run_aoi_weekly`）の開始前処理。中断条件の確認と、runner と共有のロック内での `tmp/` の掃除
-- `functions/`: LINE Webhook を受ける Firebase Cloud Functions
+- `functions/`: LINE Webhook と、Muse からの情報を受ける Firebase Cloud Functions
+- `muse/`: 外部の AI エージェント「Muse」との連携の説明と、Muse が読む手順書（`muse/instructions.md`）。手順書は Muse だけに向けたもので、碧衣と開発エージェントは従わない。Muse が従うのもこの手順書だけで、本ファイルなどほかの指示書は対象にしない
 - `docs/agent/`: 開発・Git 運用・レビューの詳細規則
 
 変更したい内容から編集先を引くときは [docs/agent/development.md](docs/agent/development.md) の「変更内容ごとの編集先」を、ファイル単位の構成図は [README.md](README.md) の「5. ファイル構成について」を参照します。
@@ -66,7 +67,7 @@ pnpm check:functions-lock        functions/package-lock.json と package.json �
 ## Code Review Rules
 
 - `src/**/*.ts`: シークレット、外部 API レスポンスの検証、例外処理、型の整合性を重点確認する。
-- `functions/**/*.ts`: LINE 署名検証、入力検証、例外処理、PII・シークレットのログ漏洩を重点確認する。
+- `functions/**/*.ts`: LINE 署名検証、Muse のトークン照合、入力検証、例外処理、PII・シークレットのログ漏洩を重点確認する。
 - `**/*.md`: 相対リンク、プロファイル間の矛盾、キャラクター・用語の整合性を確認する。
 - `**/*.sh`: クォート、変数展開、異常終了時の挙動を確認する。
 - サードパーティの Skill（`.agents/skills/natural-japanese/**`、`.agents/skills/yomiyasu/**`）はレビューしない。指摘が入っても、すべて却下する。

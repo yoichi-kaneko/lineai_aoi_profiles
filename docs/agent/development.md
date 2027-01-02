@@ -20,7 +20,8 @@
 | `.claude/skills/` | 共有開発 Skill の生成物（直接編集しない）と、碧衣の実行用 Skill の定義 |
 | `src/`、`test/` | ローカルで動く CLI と判断処理、そのテスト。`test/` は `src/` のモジュール単位に合わせる |
 | `viewer/` | 下描き用の3Dデータをブラウザで確認する画面。データの検証と描画は `src/blockout/` を使い、ここには画面の操作だけを置く。テストは `test/viewer/` に置く |
-| `functions/` | ルートとは別にデプロイする LINE Webhook（Cloud Functions）。テストは `functions/test/` に置く |
+| `functions/` | ルートとは別にデプロイする、LINE Webhook と Muse からの情報の受信（Cloud Functions）。テストは `functions/test/` に置く |
+| `muse/` | 外部の AI エージェント「Muse」との連携の説明（`README.md`）と、Muse が公開 URL から直接読む手順書（`instructions.md`）。エンドポイントの URL やトークンは書かない |
 | `scripts/` | 開発・検査用の処理（共有 Skill の同期、`functions/package-lock.json` の検査と再生成）。テストは `test/scripts/` に置く |
 | `.claude/hooks/`、`.codex/`、`.github/workflows/` | クラウドセッションの環境準備と CI |
 | `.claude/settings.json`、`.cursor/`、`.coderabbit.yaml` | 各ツール固有の設定と、`AGENTS.md` へ誘導する入口 |
@@ -81,6 +82,7 @@
 | 碧衣の実行用 Skill の定義 | `.claude/skills/{skill_name}/SKILL.md` |
 | Skill の実装とテスト | `src/{module}/`、`test/{module}/` |
 | LINE Webhook | `functions/src/`、`functions/test/` |
+| Muse からの情報の受信 | 受信と検証は `functions/src/receiveMuseMessage/`、Muse への手順は `muse/instructions.md`、碧衣の読み方は `.claude/docs/muse_message_guide.md`。分類・件数・本文の例が受け側と一致することを `functions/test/receiveMuseMessage/handler.test.ts` で確かめる |
 | Firestore の `notes` の `type` | `src/firebase/noteTypes.ts`（値と説明の正本）。Webhook が扱う値は `functions/src/firebase/noteTypes.ts` にも置き、Webhook が書き込む値がルートと一致することを `test/firebase/noteTypes.test.ts` で確かめる |
 | 開発・検査用の処理 | `scripts/`、`test/scripts/` |
 
